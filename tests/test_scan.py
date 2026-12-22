@@ -152,3 +152,11 @@ def test_more_clients(tmp_path):
 def test_badge():
     b = render.badge(demo())
     assert b.startswith("<svg") and "72/100" in b
+
+
+def test_redact_flags():
+    from agent_blast_radius.util import redact
+
+    out = redact("server --token abc123def456 --api-key=zzz999yyy --tools=all postgresql://u:pw@h/db")
+    assert "abc123def456" not in out and "zzz999yyy" not in out and "pw@" not in out
+    assert "--tools=all" in out

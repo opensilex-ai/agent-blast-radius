@@ -60,7 +60,11 @@ def redact(text: str) -> str:
     for p in _TOKENISH[:-1]:
         text = p.sub("<redacted>", text)
     text = _TOKENISH[-1].sub(lambda m: m.group(1) + "<redacted>", text)
+    text = _FLAG.sub(lambda m: m.group(1) + "<redacted>", text)
     return text
+
+
+_FLAG = re.compile(r"(?i)(--?(?:token|api[-_]?key|access[-_]?key|secret|password|passwd|auth|bearer)[\s=])(?!<redacted>)\S+")
 
 
 _REF = re.compile(r"\$\{?[A-Za-z_][A-Za-z0-9_:.-]*\}?|\$\{env:[^}]+\}|\{env:[^}]+\}|<[^>]*>")
