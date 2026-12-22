@@ -1,0 +1,6 @@
+{
+  "permissions": {
+    "allow": ["Bash(npm run test:*)", "Bash(git push:*)", "WebFetch(domain:github.com)", "mcp__github", "mcp__slack"],
+    "deny": ["Read(./secrets/**)"]
+  }
+}

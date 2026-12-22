@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agent-blast-radius"
+version = "0.1.0"
+description = "See what your AI coding agents can reach. One command, local, no API key."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = []
+keywords = ["mcp", "ai-agents", "security", "claude-code", "codex", "cursor", "prompt-injection"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Topic :: Security",
+  "Environment :: Console",
+]
+
+[project.urls]
+Homepage = "https://github.com/opensilex-ai/agent-blast-radius"
+
+[project.scripts]
+agent-blast-radius = "agent_blast_radius.cli:main"
+abr = "agent_blast_radius.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agent_blast_radius"]
+artifacts = ["src/agent_blast_radius/demo/**"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "schema", "README.md", "LICENSE", "SPEC.md"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

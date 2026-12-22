@@ -1,0 +1,7 @@
+{
+  // Cursor allows comments here
+  "mcpServers": {
+    "browser": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-puppeteer"] },
+    "internal-tools": { "url": "http://10.0.0.5:8080/mcp" },
+  }
+}

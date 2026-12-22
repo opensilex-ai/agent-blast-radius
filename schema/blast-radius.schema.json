@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/opensilex-ai/agent-blast-radius/schema/blast-radius.schema.json",
+  "title": "agent-blast-radius scan (abr/v0.1)",
+  "type": "object",
+  "required": ["schema", "tool_version", "root", "agents", "files_read", "servers", "edges", "findings", "summary"],
+  "$defs": {
+    "source": {
+      "type": "object",
+      "required": ["file", "key"],
+      "properties": {
+        "file": {"type": "string", "description": "Config file, or a parenthesised documented default such as (claude-code default)"},
+        "key": {"type": "string", "description": "Key path inside the file, or the default being relied on"}
+      }
+    },
+    "capability": {
+      "enum": ["shell", "fs_write", "fs_read", "secrets", "code_host", "messaging", "data_store", "docs", "cloud", "payments", "browser", "network"]
+    }
+  },
+  "properties": {
+    "schema": {"const": "abr/v0.1"},
+    "tool_version": {"type": "string"},
+    "root": {"type": "string"},
+    "agents": {"type": "array", "items": {"type": "string"}},
+    "files_read": {"type": "array", "items": {"type": "string"}},
+    "warnings": {"type": "array", "items": {"type": "string"}},
+    "servers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["agent", "name", "transport", "target", "env_names", "source"],
+        "properties": {
+          "agent": {"type": "string"},
+          "name": {"type": "string"},
+          "transport": {"type": "string"},
+          "target": {"type": "string", "description": "Command line or URL with credentials redacted"},
+          "env_names": {"type": "array", "items": {"type": "string"}, "description": "Names only, never values"},
+          "source": {"$ref": "#/$defs/source"},
+          "identified_as": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["agent", "via", "capability", "detail", "gated", "source", "confidence"],
+        "properties": {
+          "agent": {"type": "string"},
+          "via": {"type": "string", "description": "builtin or an MCP server name"},
+          "capability": {"$ref": "#/$defs/capability"},
+          "detail": {"type": "string"},
+          "gated": {"type": "boolean", "description": "true if a human approves each use"},
+          "source": {"$ref": "#/$defs/source"},
+          "confidence": {"enum": ["known", "inferred"]}
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "severity", "agent", "title", "why", "evidence"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^ABR[0-9]{3}$"},
+          "severity": {"enum": ["high", "medium", "low"]},
+          "agent": {"type": "string"},
+          "title": {"type": "string"},
+          "why": {"type": "string"},
+          "evidence": {"type": "array", "items": {"$ref": "#/$defs/source"}}
+        }
+      }
+    },
+    "summary": {"type": "object"}
+  }
+}

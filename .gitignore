@@ -1,0 +1,7 @@
+__pycache__/
+*.egg-info/
+dist/
+.venv/
+blast-radius.svg
+blast-radius.html
+!docs/blast-radius.svg

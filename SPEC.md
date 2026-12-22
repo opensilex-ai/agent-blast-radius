@@ -1,0 +1,74 @@
+# agent-blast-radius v0.1 spec
+
+## Goal
+
+Answer one question from local files, in one command: **what can my AI agents touch, and which of it can they use without asking me?** The output must be a picture worth sharing and a report where every claim points to the config line behind it.
+
+## Non-goals for v0.1
+
+- Starting MCP servers or calling their `tools/list`. (Planned as opt-in `--probe`.)
+- Reading token scopes from GitHub, AWS, Slack and others.
+- Runtime traces. This tool reads configuration, not behaviour.
+- Fixing anything. It reports; it never edits a config.
+
+## Constraints
+
+- Python 3.11+, standard library only, runs via `uvx` or `pipx run`.
+- No network access, no subprocesses, no telemetry.
+- Credential values never appear in any output. URLs lose user info and query strings; token-shaped strings are replaced with `<redacted>`.
+
+## Model
+
+- **Agent**: a client with its own config (claude-code, codex, cursor, claude-desktop, windsurf, gemini-cli, vscode).
+- **Via**: how access is granted: `builtin` (the agent's own tools) or an MCP server name.
+- **Capability**: one of 12 kinds of access: `shell`, `fs_write`, `fs_read`, `secrets`, `code_host`, `messaging`, `data_store`, `docs`, `cloud`, `payments`, `browser`, `network`.
+- **Edge**: agent → via → capability, with a scope (`detail`), `gated` (does a human approve each use?), `source` (file + key path) and `confidence` (`known` from the catalog or a documented default, `inferred` from names).
+- **Finding**: a rule over edges with an ID, severity and evidence (sources).
+
+JSON output follows `schema/blast-radius.schema.json` (`"schema": "abr/v0.1"`).
+
+## Gating rules
+
+| Agent | Not gated (no approval) when |
+|---|---|
+| Claude Code built-ins | `Read` inside the working directory and `additionalDirectories`; `Edit/Write/Bash/WebFetch` matching `permissions.allow`; everything under `defaultMode: bypassPermissions`; edits under `acceptEdits` |
+| Claude Code MCP | `mcp__<server>` or `mcp__<server>__*` in `permissions.allow`, or bypass mode |
+| Codex | Reads: always. Shell and writes inside the sandbox: unless `approval_policy = "untrusted"`. Network: only if `sandbox_workspace_write.network_access = true` or `danger-full-access` |
+| Cursor | Workspace reads and edits: always. Terminal: assumed gated (auto-run is not in a file) and flagged |
+| Gemini CLI | MCP servers with `"trust": true` |
+| Claude Desktop, Windsurf, VS Code | MCP tools are gated |
+
+An open shell (bypass or `Bash`/`Bash(*)`) also implies unattended writes anywhere the user can write, network egress, and reach to credential files that exist under `~`.
+
+## Findings
+
+| ID | Rule |
+|---|---|
+| ABR001 | For one agent, ungated edges cover untrusted input (`messaging`, `code_host` via MCP, `docs`, `browser`, `network`) and private data (`secrets`, `data_store`, `fs_read`, ...) and exfiltration (`network`, `messaging`, `browser`, `code_host`, open `shell`), using three different edges where possible |
+| ABR002 | Approvals off: bypass mode, `Bash`/`Bash(*)` allowed, or Codex `never` + `danger-full-access` |
+| ABR003 | Env var or header named like a credential, or a token-shaped value, stored literally (not `${VAR}`) in a config |
+| ABR004 | Any `payments` edge; high if ungated |
+| ABR005 | Ungated shell and any `cloud` edge for the same agent |
+| ABR006 | Remote MCP over `http://` to a non-loopback host |
+| ABR007 | `npx`/`uvx`/`bunx` server without a pinned version |
+| ABR008 | MCP server not in the catalog |
+| ABR009 | Ungated `secrets` edges (credential files that exist) |
+
+## Acceptance (v0.1)
+
+1. `uvx agent-blast-radius --demo` prints the same summary on every machine: 3 agents, 9 MCP servers, 11 kinds of access reachable, 9 without approval, 33 grants.
+2. Every edge has a non-empty source file and key; tests fail otherwise.
+3. No credential value from the demo appears in any output format; tests check all five.
+4. An empty home directory produces no agents, no edges and no findings, and does not crash.
+5. One file per format: SVG (≤ 1300 px wide, readable as a screenshot), self-contained HTML, JSON, Mermaid.
+
+## What stays out of this repo
+
+Cross-team calibration of risk, verification of whether a policy actually blocks a path, runtime evidence, and enterprise connectors are not part of this project.
+
+## Next (v0.2 candidates)
+
+- `--probe`: start stdio MCP servers in a sandbox and read `tools/list` to replace catalog guesses with real tool names.
+- Org-managed Claude Code settings and Codex profiles.
+- `diff` mode: what changed in reach since the last scan, for PR comments.
+- More catalog entries, with tests.

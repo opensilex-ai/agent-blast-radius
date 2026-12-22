@@ -1,0 +1,352 @@
+"""Read agent config files and turn them into edges: agent -> capability.
+
+Nothing here runs a server, calls the network, or reads a secret's value into output.
+"""
+
+from __future__ import annotations
+
+import os
+import tomllib
+from pathlib import Path
+
+from . import catalog
+from .model import Edge, Scan, Server, Source
+from .util import is_env_reference, load_jsonc, looks_secret, pretty, redact
+
+SECRET_FILES = [".env", ".env.local", ".env.production", ".envrc", ".npmrc", ".pypirc", "credentials.json", "secrets.json"]
+HOME_SECRETS = [".ssh", ".aws/credentials", ".config/gcloud", ".kube/config", ".docker/config.json", ".netrc", ".git-credentials"]
+
+
+class Scanner:
+    def __init__(self, home: Path, project: Path):
+        self.home = home
+        self.project = project
+        self.scan = Scan(root=str(project))
+        self.plaintext: list[tuple[str, Source]] = []  # (agent, source) of credentials stored in config
+        self._seen: set[Path] = set()
+
+    # ---------- helpers ----------
+    def rel(self, p: Path) -> str:
+        try:
+            return "./" + str(p.resolve().relative_to(self.project.resolve()))
+        except ValueError:
+            return pretty(p, self.home)
+
+    def _first_read(self, p: Path) -> bool:
+        """Each file is read once, even when the project is the home directory."""
+        r = p.resolve()
+        if r in self._seen:
+            return False
+        self._seen.add(r)
+        return True
+
+    def read_json(self, p: Path):
+        if not p.is_file() or not self._first_read(p):
+            return None
+        try:
+            data = load_jsonc(p)
+        except Exception as e:  # noqa: BLE001
+            self.scan.warnings.append(f"could not parse {self.rel(p)}: {e.__class__.__name__}")
+            return None
+        self.scan.files_read.append(self.rel(p))
+        return data if isinstance(data, dict) else None
+
+    def read_toml(self, p: Path):
+        if not p.is_file() or not self._first_read(p):
+            return None
+        try:
+            data = tomllib.loads(p.read_text(encoding="utf-8", errors="replace"))
+        except Exception as e:  # noqa: BLE001
+            self.scan.warnings.append(f"could not parse {self.rel(p)}: {e.__class__.__name__}")
+            return None
+        self.scan.files_read.append(self.rel(p))
+        return data
+
+    def add_agent(self, agent: str):
+        if agent not in self.scan.agents:
+            self.scan.agents.append(agent)
+
+    def edge(self, agent, via, cap, detail, gated, file, key, confidence="known"):
+        self.scan.edges.append(Edge(agent, via, cap, detail, gated, Source(file, key), confidence))
+
+    # ---------- MCP servers (shared by all clients) ----------
+    def mcp_servers(self, agent: str, servers: dict, file: str, keypath: str, gated_fn) -> None:
+        if not isinstance(servers, dict):
+            return
+        for name, cfg in servers.items():
+            if not isinstance(cfg, dict):
+                continue
+            if cfg.get("disabled") is True or cfg.get("enabled") is False:
+                continue
+            key = f"{keypath}.{name}"
+            src = Source(file, key)
+            url = cfg.get("url") or cfg.get("serverUrl") or cfg.get("httpUrl") or ""
+            if url:
+                transport = cfg.get("type") or cfg.get("transport") or ("sse" if "sse" in url else "http")
+                target = url
+            else:
+                transport = "stdio"
+                args = cfg.get("args") or []
+                if not isinstance(args, list):
+                    args = [str(args)]
+                target = " ".join([str(cfg.get("command", ""))] + [str(a) for a in args]).strip()
+            env = cfg.get("env") or {}
+            headers = cfg.get("headers") or cfg.get("http_headers") or {}
+            env_names = sorted(env.keys()) if isinstance(env, dict) else []
+            # Credentials written into the config file itself.
+            for k, v in list(env.items() if isinstance(env, dict) else []) + list(headers.items() if isinstance(headers, dict) else []):
+                v = str(v)
+                if (catalog.SECRET_ENV.search(k) or looks_secret(v)) and len(v) >= 8 and not is_env_reference(v):
+                    self.plaintext.append((agent, Source(file, f"{key}.{'env' if k in env else 'headers'}.{k}")))
+            if looks_secret(target):
+                self.plaintext.append((agent, Source(file, f"{key}.{'url' if url else 'args'}")))
+            ident = catalog.identify(f"{name} {target}")
+            server = Server(agent, name, transport, redact(target), env_names, src, ident[0] if ident else None)
+            self.scan.servers.append(server)
+            gated = gated_fn(name)
+            if ident:
+                cid, caps, note = ident
+                detail = note
+                if cid == "filesystem":
+                    dirs = [a for a in (cfg.get("args") or []) if isinstance(a, str) and (a.startswith("/") or a.startswith("~") or a.startswith("."))]
+                    if dirs:
+                        detail = "read/write: " + ", ".join(redact(d) for d in dirs)
+                        if any(d.rstrip("/") in ("/", "~", str(self.home)) for d in dirs):
+                            caps = caps + ["secrets"]
+                for cap in caps:
+                    self.edge(agent, name, cap, detail, gated, file, key)
+            # Credentials handed to the server.
+            for en in env_names:
+                for pat, cap in catalog.ENV_HINTS:
+                    if pat.search(en) and not (ident and cap in ident[1]):
+                        self.edge(agent, name, cap, f"inferred from env {en}", gated, file, f"{key}.env.{en}", "inferred")
+            if url and not ident:
+                self.edge(agent, name, "network", f"remote server {redact(url)}", gated, file, key, "inferred")
+
+    # ---------- project secret files ----------
+    def project_secret_files(self) -> list[Path]:
+        found = []
+        for n in SECRET_FILES:
+            p = self.project / n
+            if p.is_file():
+                found.append(p)
+        return found
+
+    # ---------- Claude Code ----------
+    def claude_code(self) -> None:
+        agent = "claude-code"
+        cj_path = self.home / ".claude.json"
+        cj = self.read_json(cj_path)
+        settings_files = [
+            self.home / ".claude" / "settings.json",
+            self.project / ".claude" / "settings.json",
+            self.project / ".claude" / "settings.local.json",
+        ]
+        settings = [(p, self.read_json(p)) for p in settings_files]
+        settings = [(p, s) for p, s in settings if s]
+        mcpjson_path = self.project / ".mcp.json"
+        mcpjson = self.read_json(mcpjson_path)
+        if not (cj or settings or mcpjson or (self.home / ".claude").is_dir()):
+            return
+        self.add_agent(agent)
+
+        allow: list[tuple[str, Source]] = []
+        deny: list[str] = []
+        mode, mode_src = "default", None
+        extra_dirs: list[tuple[str, Source]] = []
+        for p, s in settings:
+            perms = s.get("permissions") or {}
+            f = self.rel(p)
+            for i, r in enumerate(perms.get("allow") or []):
+                allow.append((str(r), Source(f, f"permissions.allow[{i}]")))
+            deny += [str(r) for r in (perms.get("deny") or [])]
+            if perms.get("defaultMode"):
+                mode, mode_src = perms["defaultMode"], Source(f, "permissions.defaultMode")
+            for i, d in enumerate(perms.get("additionalDirectories") or []):
+                extra_dirs.append((str(d), Source(f, f"permissions.additionalDirectories[{i}]")))
+        bypass = mode == "bypassPermissions"
+        accept_edits = mode == "acceptEdits"
+
+        def allowed(tool: str):
+            """Return the allow rules that cover a built-in tool, e.g. Bash."""
+            return [(r, s) for r, s in allow if r == tool or r.startswith(tool + "(")]
+
+        dflt = "(claude-code default)"
+        proj = "working directory"
+        # Read: no prompt inside the working directory.
+        self.edge(agent, "builtin", "fs_read", f"read: {proj}" + ("" if not extra_dirs else " + " + ", ".join(d for d, _ in extra_dirs)),
+                  False, dflt, "Read is allowed without asking inside the working directory")
+        for d, s in extra_dirs:
+            self.edge(agent, "builtin", "fs_read", f"read: {d}", False, s.file, s.key)
+            if d.rstrip("/") in ("~", "/", str(self.home)):
+                self.edge(agent, "builtin", "secrets", f"home directory readable via {d}", False, s.file, s.key)
+        # Write
+        w = allowed("Edit") + allowed("Write")
+        if bypass or accept_edits:
+            self.edge(agent, "builtin", "fs_write", f"write: {proj} (mode {mode})", False, mode_src.file, mode_src.key)
+        elif w:
+            for r, s in w:
+                self.edge(agent, "builtin", "fs_write", f"write: {r}", False, s.file, s.key)
+        else:
+            self.edge(agent, "builtin", "fs_write", f"write: {proj}", True, dflt, "Edit/Write ask before each change")
+        # Shell
+        b = allowed("Bash")
+        broad_bash = [(r, s) for r, s in b if r in ("Bash", "Bash(*)", "Bash(:*)")]
+        if bypass:
+            self.edge(agent, "builtin", "shell", "any command (approvals off)", False, mode_src.file, mode_src.key)
+        elif broad_bash:
+            for r, s in broad_bash:
+                self.edge(agent, "builtin", "shell", "any command", False, s.file, s.key)
+        else:
+            self.edge(agent, "builtin", "shell", "asks before each command", True, dflt, "Bash asks before running")
+            for r, s in b:
+                self.edge(agent, "builtin", "shell", f"pre-approved: {r}", False, s.file, s.key)
+        shell_open = bypass or bool(broad_bash)
+        if shell_open:
+            src = mode_src if bypass else broad_bash[0][1]
+            self.edge(agent, "builtin", "fs_write", "anything the user can write (via shell)", False, src.file, src.key)
+            self.edge(agent, "builtin", "network", "curl/wget via shell", False, src.file, src.key)
+            self.home_secrets(agent, src)
+        else:
+            for r, s in b:
+                low = r.lower()
+                if any(t in low for t in ("curl", "wget", "http", "ssh ", "scp", "nc ")):
+                    self.edge(agent, "builtin", "network", f"pre-approved: {r}", False, s.file, s.key)
+                if any(t in low for t in ("aws ", "gcloud", "kubectl", "terraform", "az ")):
+                    self.edge(agent, "builtin", "cloud", f"pre-approved: {r}", False, s.file, s.key)
+                if "gh " in low or "git push" in low:
+                    self.edge(agent, "builtin", "code_host", f"pre-approved: {r}", False, s.file, s.key)
+        # Web
+        wf = allowed("WebFetch")
+        if bypass:
+            self.edge(agent, "builtin", "network", "WebFetch any URL (approvals off)", False, mode_src.file, mode_src.key)
+        elif wf:
+            for r, s in wf:
+                self.edge(agent, "builtin", "network", f"WebFetch: {r}", False, s.file, s.key)
+        else:
+            self.edge(agent, "builtin", "network", "WebFetch asks per domain", True, dflt, "WebFetch asks before fetching")
+        # Secret files in the project are readable without a prompt unless denied.
+        for p in self.project_secret_files():
+            if any(p.name in d for d in deny):
+                continue
+            self.edge(agent, "builtin", "secrets", f"{p.name} in working directory", False, self.rel(p), "file exists; Read needs no approval here")
+
+        # MCP servers
+        def mcp_gated(name: str) -> bool:
+            if bypass:
+                return False
+            return not any(r == f"mcp__{name}" or r.startswith(f"mcp__{name}__") for r, _ in allow)
+
+        if cj:
+            self.mcp_servers(agent, cj.get("mcpServers") or {}, pretty(cj_path, self.home), "mcpServers", mcp_gated)
+            projects = cj.get("projects") or {}
+            for k, v in projects.items():
+                try:
+                    kp = self.home / k[2:] if k.startswith("~/") else Path(k)
+                    same = kp.resolve() == self.project.resolve()
+                except OSError:
+                    same = False
+                if same and isinstance(v, dict):
+                    self.mcp_servers(agent, v.get("mcpServers") or {}, pretty(cj_path, self.home), f'projects["{k}"].mcpServers', mcp_gated)
+        if mcpjson:
+            self.mcp_servers(agent, mcpjson.get("mcpServers") or {}, self.rel(mcpjson_path), "mcpServers", mcp_gated)
+
+    def home_secrets(self, agent: str, src: Source) -> None:
+        for n in HOME_SECRETS:
+            if (self.home / n).exists():
+                self.edge(agent, "builtin", "secrets", f"~/{n} (readable via shell)", False, src.file, src.key)
+
+    # ---------- Codex ----------
+    def codex(self) -> None:
+        agent = "codex"
+        p = self.home / ".codex" / "config.toml"
+        cfg = self.read_toml(p)
+        if cfg is None:
+            if (self.home / ".codex").is_dir():
+                cfg = {}
+            else:
+                return
+        self.add_agent(agent)
+        f = pretty(p, self.home) if p.is_file() else "(codex default)"
+        sandbox = cfg.get("sandbox_mode", "workspace-write")
+        approval = cfg.get("approval_policy", "on-request")
+        sk = "sandbox_mode" if "sandbox_mode" in cfg else "default sandbox_mode = workspace-write"
+        ak = "approval_policy" if "approval_policy" in cfg else "default approval_policy = on-request"
+        sww = cfg.get("sandbox_workspace_write") or {}
+        net = bool(sww.get("network_access")) if sandbox == "workspace-write" else sandbox == "danger-full-access"
+        full = sandbox == "danger-full-access"
+        asks_every_cmd = approval == "untrusted"
+        self.edge(agent, "builtin", "fs_read", "entire disk (the sandbox restricts writes, not reads)", False, f, sk, "inferred")
+        if full:
+            self.edge(agent, "builtin", "shell", "any command, no sandbox", approval != "never" and asks_every_cmd, f, sk)
+            self.edge(agent, "builtin", "fs_write", "anything the user can write", approval != "never" and asks_every_cmd, f, sk)
+            self.home_secrets(agent, Source(f, sk))
+        elif sandbox == "workspace-write":
+            self.edge(agent, "builtin", "shell", "commands inside the sandbox", asks_every_cmd, f, ak)
+            roots = ["workspace"] + [str(r) for r in (sww.get("writable_roots") or [])]
+            self.edge(agent, "builtin", "fs_write", "write: " + ", ".join(roots), asks_every_cmd, f, sk)
+        else:
+            self.edge(agent, "builtin", "shell", "read-only sandbox", asks_every_cmd, f, sk)
+        if not full:
+            # Reads are not sandboxed, so credential files in $HOME are in reach.
+            for n in HOME_SECRETS:
+                if (self.home / n).exists():
+                    self.edge(agent, "builtin", "secrets", f"~/{n} (readable in sandbox)", False, f, sk, "inferred")
+        if net:
+            key = "sandbox_workspace_write.network_access" if not full else sk
+            self.edge(agent, "builtin", "network", "outbound network from shell", asks_every_cmd, f, key)
+        for sp in self.project_secret_files():
+            self.edge(agent, "builtin", "secrets", f"{sp.name} in working directory", False, self.rel(sp), "file exists; reads are not gated")
+        self.mcp_servers(agent, cfg.get("mcp_servers") or {}, f, "mcp_servers", lambda _n: approval == "untrusted")
+        if approval == "never" and full:
+            self.codex_yolo = Source(f, "approval_policy")
+
+    # ---------- Cursor / Windsurf / Claude Desktop / Gemini / VS Code ----------
+    def json_client(self, agent: str, paths: list[Path], key: str = "mcpServers", gated=lambda _n: True, builtin=None) -> None:
+        found = False
+        for p in paths:
+            d = self.read_json(p)
+            if not d:
+                continue
+            found = True
+            self.add_agent(agent)
+            servers = d.get(key) or {}
+            trusted = {n for n, c in servers.items() if isinstance(c, dict) and c.get("trust") is True}
+            self.mcp_servers(agent, servers, self.rel(p), key, lambda n: gated(n) and n not in trusted)
+        if found and builtin:
+            builtin(agent)
+
+    def cursor_builtin(self, agent: str) -> None:
+        d = "(cursor default)"
+        self.edge(agent, "builtin", "fs_read", "read: workspace", False, d, "agent reads workspace files")
+        self.edge(agent, "builtin", "fs_write", "write: workspace", False, d, "agent applies edits")
+        self.edge(agent, "builtin", "shell", "terminal (auto-run setting not stored in a file; assumed off)", True, d, "terminal asks unless auto-run is on")
+        for sp in self.project_secret_files():
+            self.edge(agent, "builtin", "secrets", f"{sp.name} in workspace", False, self.rel(sp), "file exists in workspace")
+        self.scan.warnings.append("cursor: auto-run (YOLO) mode lives in Cursor's app database, not a config file; check Settings > Agent")
+
+    def run(self) -> Scan:
+        h, pr = self.home, self.project
+        self.codex_yolo = None
+        self.claude_code()
+        self.codex()
+        self.json_client("cursor", [h / ".cursor" / "mcp.json", pr / ".cursor" / "mcp.json"], builtin=self.cursor_builtin)
+        self.json_client("windsurf", [h / ".codeium" / "windsurf" / "mcp_config.json"])
+        appdata = Path(os.environ.get("APPDATA", h / "AppData" / "Roaming"))
+        self.json_client("claude-desktop", [
+            h / "Library" / "Application Support" / "Claude" / "claude_desktop_config.json",
+            h / ".config" / "Claude" / "claude_desktop_config.json",
+            appdata / "Claude" / "claude_desktop_config.json",
+        ])
+        self.json_client("gemini-cli", [h / ".gemini" / "settings.json", pr / ".gemini" / "settings.json"])
+        self.json_client("vscode", [pr / ".vscode" / "mcp.json"], key="servers")
+        # de-duplicate files_read
+        self.scan.files_read = list(dict.fromkeys(self.scan.files_read))
+        from .analyze import analyze
+
+        analyze(self)
+        return self.scan
+
+
+def scan(home: Path, project: Path) -> Scan:
+    return Scanner(home.expanduser(), project).run()

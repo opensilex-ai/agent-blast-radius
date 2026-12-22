@@ -1,0 +1,194 @@
+"""Renderers: terminal text, SVG graph, HTML report, Mermaid, JSON."""
+
+from __future__ import annotations
+
+import html
+import json
+
+from .model import CAPABILITIES, Scan
+
+RED, AMBER, GREY, INK, PAPER, MUTED = "#d6336c", "#f59f00", "#adb5bd", "#212529", "#ffffff", "#868e96"
+SEV = {"high": RED, "medium": AMBER, "low": MUTED}
+
+
+def _pairs(scan: Scan):
+    """(agent, via, capability) -> (any_ungated, edges)."""
+    out: dict[tuple[str, str, str], list] = {}
+    for e in scan.edges:
+        out.setdefault((e.agent, e.via, e.capability), []).append(e)
+    return out
+
+
+# ---------------- terminal ----------------
+def terminal(scan: Scan, color: bool = True) -> str:
+    def c(code, s):
+        return f"\033[{code}m{s}\033[0m" if color else s
+
+    s = scan.summary()
+    lines = []
+    lines.append(c("1", "agent-blast-radius") + f"  ·  {len(scan.files_read)} config files read, nothing sent anywhere")
+    lines.append("")
+    if not scan.agents:
+        lines.append("No agent configs found. Try --home or run inside a project.")
+        return "\n".join(lines)
+    lines.append(c("1", f"{s['capabilities_reached']} of {len(CAPABILITIES)} kinds of access reachable, "
+                         f"{s['capabilities_without_approval']} without asking you.")
+                 + f"  ({s['agents']} agents, {s['mcp_servers']} MCP servers, {s['edges']} grants)")
+    lines.append("")
+    for agent in scan.agents:
+        lines.append(c("1", agent))
+        reach = scan.reach(agent)
+        for cap in CAPABILITIES:
+            es = reach.get(cap)
+            if not es:
+                continue
+            ungated = [e for e in es if not e.gated]
+            tag = c("31", "no approval") if ungated else c("90", "asks first ")
+            pick = ungated or es
+            vias = list(dict.fromkeys(("built-in" if e.via == "builtin" else e.via) for e in pick))
+            detail = pick[0].detail if len(pick) == 1 else f"{pick[0].detail} (+{len(pick) - 1} more)"
+            lines.append(f"  {tag}  {CAPABILITIES[cap]:<40} {c('90', ', '.join(vias) + ' · ' + detail)}")
+        lines.append("")
+    if scan.findings:
+        lines.append(c("1", "Findings"))
+        col = {"high": "31", "medium": "33", "low": "90"}
+        for f in scan.findings:
+            lines.append(f"  {c(col[f.severity], f.severity.upper()):<6} {f.id} [{f.agent}] {f.title}")
+            for ev in f.evidence[:3]:
+                lines.append(c("90", f"         ↳ {ev}"))
+        lines.append("")
+    for w in scan.warnings:
+        lines.append(c("90", f"note: {w}"))
+    return "\n".join(lines)
+
+
+# ---------------- SVG ----------------
+def svg(scan: Scan) -> str:
+    pairs = _pairs(scan)
+    agents = scan.agents
+    vias: list[tuple[str, str]] = []
+    for a in agents:
+        for (ag, via, _cap) in pairs:
+            if ag == a and (ag, via) not in vias:
+                vias.append((ag, via))
+    vias.sort(key=lambda t: (agents.index(t[0]), t[1] != "builtin", t[1]))
+    caps = [c for c in CAPABILITIES if any(k[2] == c for k in pairs)]
+    open_caps = {e.capability for e in scan.edges if not e.gated}
+
+    W, top, row = 1300, 150, 34
+    n = max(len(vias), len(caps), len(agents) * 2, 6)
+    highs = [f for f in scan.findings if f.severity == "high"][:3]
+    H = top + n * row + 80 + (34 + 26 * len(highs) if highs else 0)
+    x_agent, x_via, x_cap = 40, 430, 880
+    wa, wv, wc = 220, 230, 290
+
+    def ys(count):
+        span = n * row
+        step = span / max(count, 1)
+        return [top + step * (i + 0.5) for i in range(count)]
+
+    ya = dict(zip(agents, ys(len(agents))))
+    yv = dict(zip(vias, ys(len(vias))))
+    yc = dict(zip(caps, ys(len(caps))))
+    s = scan.summary()
+    e = html.escape
+    o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" font-family="ui-sans-serif,system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">',
+         f'<rect width="{W}" height="{H}" fill="{PAPER}"/>',
+         f'<text x="40" y="58" font-size="30" font-weight="700" fill="{INK}">What your AI agents can reach</text>',
+         f'<text x="40" y="96" font-size="19" fill="{INK}"><tspan font-weight="700" fill="{RED}">{s["capabilities_without_approval"]}</tspan> of {len(CAPABILITIES)} kinds of access without asking you · '
+         f'{s["capabilities_reached"]} reachable · {s["agents"]} agents · {s["mcp_servers"]} MCP servers</text>',
+         f'<text x="40" y="124" font-size="13" fill="{MUTED}">Every line traces to a config file and key. Generated locally by agent-blast-radius.</text>']
+    # links
+    for (ag, via) in vias:
+        x1, y1, x2, y2 = x_agent + wa, ya[ag], x_via, yv[(ag, via)]
+        mx = (x1 + x2) / 2
+        o.append(f'<path d="M{x1},{y1} C{mx},{y1} {mx},{y2} {x2},{y2}" fill="none" stroke="{GREY}" stroke-width="1.5"/>')
+    for (ag, via, cap), es in pairs.items():
+        ung = any(not x.gated for x in es)
+        x1, y1, x2, y2 = x_via + wv, yv[(ag, via)], x_cap, yc[cap]
+        mx = (x1 + x2) / 2
+        style = f'stroke="{RED}" stroke-width="2.2" stroke-opacity="0.75"' if ung else f'stroke="{GREY}" stroke-width="1.5" stroke-dasharray="5 4"'
+        o.append(f'<path d="M{x1},{y1} C{mx},{y1} {mx},{y2} {x2},{y2}" fill="none" {style}/>')
+    # nodes
+    for a in agents:
+        y = ya[a]
+        o.append(f'<rect x="{x_agent}" y="{y-18}" width="{wa}" height="36" rx="18" fill="{INK}"/>')
+        o.append(f'<text x="{x_agent+wa/2}" y="{y+6}" font-size="16" font-weight="600" fill="#fff" text-anchor="middle">{e(a)}</text>')
+    for (ag, via) in vias:
+        y = yv[(ag, via)]
+        label = "built-in tools" if via == "builtin" else via
+        o.append(f'<rect x="{x_via}" y="{y-14}" width="{wv}" height="28" rx="6" fill="#f1f3f5" stroke="#dee2e6"/>')
+        o.append(f'<text x="{x_via+12}" y="{y+5}" font-size="14" fill="{INK}">{e(label[:26])}</text>')
+        if len(agents) > 1:
+            o.append(f'<text x="{x_via+wv-10}" y="{y+5}" font-size="11" fill="{MUTED}" text-anchor="end">{e(ag)}</text>')
+    for cap in caps:
+        y = yc[cap]
+        ung = cap in open_caps
+        fill = "#fff0f3" if ung else "#f8f9fa"
+        stroke = RED if ung else "#ced4da"
+        o.append(f'<rect x="{x_cap}" y="{y-15}" width="{wc}" height="30" rx="6" fill="{fill}" stroke="{stroke}" stroke-width="{1.6 if ung else 1}"/>')
+        o.append(f'<text x="{x_cap+12}" y="{y+5}" font-size="14" font-weight="{600 if ung else 400}" fill="{INK}">{e(CAPABILITIES[cap])}</text>')
+        o.append(f'<text x="{x_cap+wc+10}" y="{y+5}" font-size="12" fill="{RED if ung else MUTED}">{"no approval" if ung else "asks first"}</text>')
+    if highs:
+        y0 = top + n * row + 40
+        o.append(f'<text x="40" y="{y0}" font-size="15" font-weight="700" fill="{RED}">Top risks</text>')
+        for i, f in enumerate(highs):
+            o.append(f'<text x="40" y="{y0 + 26 * (i + 1)}" font-size="14" fill="{INK}"><tspan font-weight="600">{e(f.agent)}</tspan> · {e(f.title)} <tspan fill="{MUTED}" font-size="12">{e(f.id)} · {e(str(f.evidence[0]) if f.evidence else "")}</tspan></text>')
+    o.append(f'<line x1="40" x2="70" y1="{H-30}" y2="{H-30}" stroke="{RED}" stroke-width="2.2"/><text x="78" y="{H-25}" font-size="12" fill="{MUTED}">used without asking</text>')
+    o.append(f'<line x1="220" x2="250" y1="{H-30}" y2="{H-30}" stroke="{GREY}" stroke-width="1.5" stroke-dasharray="5 4"/><text x="258" y="{H-25}" font-size="12" fill="{MUTED}">asks you first</text>')
+    o.append(f'<text x="{W-40}" y="{H-25}" font-size="12" fill="{MUTED}" text-anchor="end">github.com/opensilex-ai/agent-blast-radius</text>')
+    o.append("</svg>")
+    return "\n".join(o)
+
+
+# ---------------- HTML ----------------
+def html_report(scan: Scan) -> str:
+    e = html.escape
+    rows = []
+    for f in scan.findings:
+        ev = "<br>".join(e(str(x)) for x in f.evidence)
+        rows.append(f'<tr><td><b style="color:{SEV[f.severity]}">{f.severity}</b></td><td>{f.id}</td><td>{e(f.agent)}</td>'
+                    f'<td><b>{e(f.title)}</b><br><span class="m">{e(f.why)}</span></td><td class="src">{ev}</td></tr>')
+    grants = []
+    for g in scan.edges:
+        grants.append(f'<tr><td>{e(g.agent)}</td><td>{e(g.via)}</td><td>{e(g.capability)}</td><td>{e(g.detail)}</td>'
+                      f'<td>{"asks first" if g.gated else "<b style=color:" + RED + ">no approval</b>"}</td>'
+                      f'<td class="src">{e(str(g.source))}{" (inferred)" if g.confidence == "inferred" else ""}</td></tr>')
+    return f"""<!doctype html><html><head><meta charset="utf-8"><title>agent-blast-radius report</title>
+<style>body{{font:14px/1.5 ui-sans-serif,system-ui,sans-serif;color:{INK};max-width:1240px;margin:24px auto;padding:0 16px}}
+table{{border-collapse:collapse;width:100%;margin:8px 0 28px}}td,th{{border-bottom:1px solid #e9ecef;padding:6px 8px;text-align:left;vertical-align:top}}
+.m{{color:{MUTED}}}.src{{font:12px ui-monospace,Menlo,monospace;color:#495057}}svg{{max-width:100%;height:auto;border:1px solid #e9ecef;border-radius:8px}}</style></head><body>
+{svg(scan)}
+<h2>Findings ({len(scan.findings)})</h2><table><tr><th>Severity</th><th>ID</th><th>Agent</th><th>Finding</th><th>Evidence</th></tr>{''.join(rows) or '<tr><td colspan=5>None</td></tr>'}</table>
+<h2>Every grant, with its source ({len(scan.edges)})</h2><table><tr><th>Agent</th><th>Via</th><th>Access</th><th>Scope</th><th>Approval</th><th>Source</th></tr>{''.join(grants)}</table>
+<p class="m">Files read: {e(', '.join(scan.files_read))}. Nothing was executed and nothing left this machine. Credential values are never read into this report.</p>
+</body></html>"""
+
+
+# ---------------- Mermaid ----------------
+def mermaid(scan: Scan) -> str:
+    def nid(*p):
+        return "_".join("".join(ch if ch.isalnum() else "_" for ch in x) for x in p)
+
+    out = ["flowchart LR"]
+    for a in scan.agents:
+        out.append(f'  {nid("a", a)}(["{a}"])')
+    seen = set()
+    for (ag, via, cap), es in _pairs(scan).items():
+        v = nid("v", ag, via)
+        if v not in seen:
+            seen.add(v)
+            out.append(f'  {v}["{"built-in tools" if via == "builtin" else via}"]')
+            out.append(f"  {nid('a', ag)} --- {v}")
+        cnode = nid("c", cap)
+        if cnode not in seen:
+            seen.add(cnode)
+            out.append(f'  {cnode}["{CAPABILITIES[cap]}"]')
+        arrow = "==>" if any(not x.gated for x in es) else "-.->"
+        out.append(f"  {v} {arrow} {cnode}")
+    out.append("  %% ==> no approval   -.-> asks first")
+    return "\n".join(out)
+
+
+def to_json(scan: Scan) -> str:
+    return json.dumps(scan.to_dict(), indent=2)
