@@ -63,8 +63,14 @@ def redact(text: str) -> str:
     return text
 
 
+_REF = re.compile(r"\$\{?[A-Za-z_][A-Za-z0-9_:.-]*\}?|\$\{env:[^}]+\}|\{env:[^}]+\}|<[^>]*>")
+
+
 def is_env_reference(value: str) -> bool:
-    return bool(re.fullmatch(r"\$\{?[A-Za-z_][A-Za-z0-9_:-]*\}?|\$\{env:[^}]+\}|<[^>]*>|\s*", value))
+    """True if the value points at a variable (e.g. "Bearer ${TOKEN}") instead of holding the secret."""
+    rest = _REF.sub("", value)
+    rest = re.sub(r"(?i)^\s*(bearer|token|basic)\s*", "", rest).strip()
+    return len(rest) < 8 and not looks_secret(value)
 
 
 def pretty(path: Path, home: Path) -> str:

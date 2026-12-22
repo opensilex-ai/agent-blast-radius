@@ -1,0 +1,28 @@
+name: Add an MCP server to the catalog
+description: Teach agent-blast-radius what a server can reach
+labels: ["catalog", "good first issue"]
+body:
+  - type: input
+    id: server
+    attributes: {label: Server, description: "Package name, image or URL", placeholder: "@acme/mcp-server"}
+    validations: {required: true}
+  - type: input
+    id: docs
+    attributes: {label: Link to its docs or source}
+    validations: {required: true}
+  - type: checkboxes
+    id: caps
+    attributes:
+      label: What can it reach with default settings?
+      options:
+        - label: shell
+        - label: write local files
+        - label: read local files
+        - label: code hosting
+        - label: send messages
+        - label: databases
+        - label: docs / knowledge bases
+        - label: cloud infrastructure
+        - label: money movement
+        - label: web browser
+        - label: arbitrary network requests

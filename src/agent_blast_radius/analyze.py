@@ -33,6 +33,28 @@ def _dedup(sources):
     return list(dict.fromkeys(sources))
 
 
+FIXES = {
+    ("ABR001", "claude-code"): "Break one leg: remove the network grant (e.g. Bash(curl:*)) from permissions.allow, or stop auto-allowing the MCP server that reads outside text (mcp__<server>), or add the secret file to permissions.deny.",
+    ("ABR001", "codex"): "Set [sandbox_workspace_write] network_access = false, or approval_policy = \"on-request\" so the agent has to ask before leaving the sandbox.",
+    ("ABR001", None): "Make one of the three steps ask first: the source of outside text, the private data, or the way out.",
+    ("ABR002", "claude-code"): "Remove \"defaultMode\": \"bypassPermissions\" and broad Bash / Bash(*) rules; allow specific commands instead, e.g. Bash(npm run test:*).",
+    ("ABR002", "codex"): "Use sandbox_mode = \"workspace-write\". Keep danger-full-access for throwaway containers.",
+    ("ABR002", None): "Turn approvals back on for shell commands.",
+    ("ABR003", None): "Move the value to your shell environment or a secrets manager and reference it, e.g. \"${API_KEY}\". Rotate the key if this file was ever shared or committed.",
+    ("ABR004", None): "Use a restricted or test-mode key, limit the server's tools (e.g. --tools=read-only), and keep payment tools out of the auto-allow list.",
+    ("ABR005", None): "Use a read-only cloud profile for the agent, or stop auto-approving the shell.",
+    ("ABR006", None): "Serve the MCP endpoint over https, or tunnel it.",
+    ("ABR007", None): "Pin the version, e.g. npx -y @scope/server@1.2.3.",
+    ("ABR008", None): "Check the server's tools by hand, then add it to catalog.py so everyone benefits.",
+    ("ABR009", "claude-code"): "Add the files to permissions.deny, e.g. \"Read(./.env)\", or keep secrets outside the project.",
+    ("ABR009", None): "Keep credential files out of the agent's working directory, or run the agent in a container without them.",
+}
+
+
+def _fix(fid: str, agent: str) -> str:
+    return FIXES.get((fid, agent)) or FIXES.get((fid, None), "")
+
+
 def analyze(sc: "Scanner") -> None:
     s = sc.scan
     out = s.findings
@@ -116,5 +138,8 @@ def analyze(sc: "Scanner") -> None:
                                "Its tools are unknown, so only what its URL or env var names imply is drawn. Add it to catalog.py or check its tools by hand.",
                                [srv.source]))
 
+    for f in out:
+        if not f.fix:
+            f.fix = _fix(f.id, f.agent)
     order = {"high": 0, "medium": 1, "low": 2}
     out.sort(key=lambda f: (order[f.severity], f.id, f.agent))

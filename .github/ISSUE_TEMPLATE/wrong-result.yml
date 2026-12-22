@@ -1,0 +1,15 @@
+name: Wrong result
+description: A grant, finding or score that doesn't match your setup
+labels: ["bug"]
+body:
+  - type: textarea
+    id: output
+    attributes: {label: "Output of `agent-blast-radius --share --no-color --no-files`", render: text}
+    validations: {required: true}
+  - type: textarea
+    id: expected
+    attributes: {label: What you expected, and why}
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes: {label: "`agent-blast-radius --version`"}

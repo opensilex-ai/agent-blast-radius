@@ -20,6 +20,27 @@ CAPABILITIES: dict[str, str] = {
     "network": "Make arbitrary network requests",
 }
 
+# Weight of each kind of access in the score: how bad it is if an injected agent uses it.
+WEIGHTS: dict[str, int] = {
+    "shell": 16, "payments": 16, "secrets": 14, "cloud": 12, "network": 10, "messaging": 8,
+    "code_host": 8, "data_store": 8, "fs_write": 6, "browser": 6, "docs": 4, "fs_read": 2,
+}
+
+
+NARROW = ("pre-approved", "WebFetch: WebFetch(domain", "commands inside the sandbox", "read-only sandbox")
+
+
+def _factor(e: "Edge") -> float:
+    """Gated access counts 20%, unattended but narrow access 50%, unattended full access 100%."""
+    if e.gated:
+        return 0.2
+    return 0.5 if e.detail.startswith(NARROW) else 1.0
+
+
+def grade(score: int) -> str:
+    return "critical" if score >= 75 else "high" if score >= 50 else "moderate" if score >= 25 else "low"
+
+
 # Capabilities that bring text written by someone else into the agent's context.
 UNTRUSTED_INPUT = {"browser", "network", "messaging", "code_host", "docs"}
 # Capabilities that expose private data.
@@ -69,6 +90,7 @@ class Finding:
     title: str
     why: str
     evidence: list[Source] = field(default_factory=list)
+    fix: str = ""  # the smallest config change that removes the finding
 
 
 @dataclass
@@ -98,6 +120,15 @@ class Scan:
             out.setdefault(e.capability, []).append(e)
         return out
 
+    def score(self) -> int:
+        """Blast radius score, 0 (nothing reachable) to 100. Higher is worse. See SPEC.md."""
+        total = 0.0
+        for cap, w in WEIGHTS.items():
+            es = [e for e in self.edges if e.capability == cap]
+            if es:
+                total += w * max(_factor(e) for e in es)
+        return min(100, round(total * 100 / sum(WEIGHTS.values())))
+
     def summary(self) -> dict:
         caps = {e.capability for e in self.edges}
         ungated = {e.capability for e in self.edges if not e.gated}
@@ -108,5 +139,6 @@ class Scan:
             "capabilities_without_approval": len(ungated),
             "edges": len(self.edges),
             "edges_with_source": sum(1 for e in self.edges if e.source.file and e.source.key),
+            "score": self.score(),
             "findings": {s: sum(1 for f in self.findings if f.severity == s) for s in ("high", "medium", "low")},
         }

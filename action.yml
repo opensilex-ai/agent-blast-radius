@@ -1,0 +1,39 @@
+name: agent-blast-radius
+description: Fail a pull request that widens what AI agents can reach (MCP servers, auto-approved commands, plaintext keys).
+author: Silex AI
+branding:
+  icon: shield
+  color: red
+inputs:
+  path:
+    description: Project directory to scan
+    default: "."
+  fail-on:
+    description: Fail on findings at or above this severity (low, medium, high). Empty to never fail.
+    default: high
+  version:
+    description: agent-blast-radius version to run
+    default: ""
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - shell: bash
+      env:
+        ABR_PATH: ${{ inputs.path }}
+        ABR_FAIL_ON: ${{ inputs.fail-on }}
+        ABR_VERSION: ${{ inputs.version }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        if [ -n "$ABR_VERSION" ]; then pip install --quiet "agent-blast-radius==$ABR_VERSION"; else pip install --quiet "$ACTION_PATH"; fi
+        # Scan only the repository: an empty home keeps the runner's own config out of the result.
+        mkdir -p "$RUNNER_TEMP/abr-home" "$RUNNER_TEMP/abr"
+        args=("$ABR_PATH" --home "$RUNNER_TEMP/abr-home" --out "$RUNNER_TEMP/abr" --no-color)
+        if [ -n "$ABR_FAIL_ON" ]; then args+=(--fail-on "$ABR_FAIL_ON"); fi
+        set +e
+        agent-blast-radius "${args[@]}" | tee "$RUNNER_TEMP/abr/out.txt"
+        code=${PIPESTATUS[0]}
+        { echo '## agent-blast-radius'; echo '```'; cat "$RUNNER_TEMP/abr/out.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        exit $code

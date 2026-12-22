@@ -1,6 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 750" width="1300" height="750" font-family="ui-sans-serif,system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <rect width="1300" height="750" fill="#ffffff"/>
 <text x="40" y="58" font-size="30" font-weight="700" fill="#212529">What your AI agents can reach</text>
+<text x="1212" y="60" font-size="44" font-weight="800" fill="#d6336c" text-anchor="end">72</text>
+<text x="1260" y="60" font-size="20" fill="#868e96" text-anchor="end">/100</text>
+<text x="1260" y="86" font-size="13" fill="#868e96" text-anchor="end">blast radius score · high</text>
 <text x="40" y="96" font-size="19" fill="#212529"><tspan font-weight="700" fill="#d6336c">9</tspan> of 12 kinds of access without asking you · 11 reachable · 3 agents · 9 MCP servers</text>
 <text x="40" y="124" font-size="13" fill="#868e96">Every line traces to a config file and key. Generated locally by agent-blast-radius.</text>
 <path d="M260,218.0 C345.0,218.0 345.0,167.0 430,167.0" fill="none" stroke="#adb5bd" stroke-width="1.5"/>
@@ -17,8 +20,8 @@
 <path d="M260,490.0 C345.0,490.0 345.0,541.0 430,541.0" fill="none" stroke="#adb5bd" stroke-width="1.5"/>
 <path d="M660,167.0 C770.0,167.0 770.0,242.72727272727275 880,242.72727272727275" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
 <path d="M660,167.0 C770.0,167.0 770.0,205.63636363636363 880,205.63636363636363" fill="none" stroke="#adb5bd" stroke-width="1.5" stroke-dasharray="5 4"/>
-<path d="M660,167.0 C770.0,167.0 770.0,168.54545454545456 880,168.54545454545456" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
-<path d="M660,167.0 C770.0,167.0 770.0,316.90909090909093 880,316.90909090909093" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
+<path d="M660,167.0 C770.0,167.0 770.0,168.54545454545456 880,168.54545454545456" fill="none" stroke="#f59f00" stroke-width="2" stroke-opacity="0.8"/>
+<path d="M660,167.0 C770.0,167.0 770.0,316.90909090909093 880,316.90909090909093" fill="none" stroke="#f59f00" stroke-width="2" stroke-opacity="0.8"/>
 <path d="M660,167.0 C770.0,167.0 770.0,539.4545454545455 880,539.4545454545455" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
 <path d="M660,167.0 C770.0,167.0 770.0,279.8181818181818 880,279.8181818181818" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
 <path d="M660,235.0 C770.0,235.0 770.0,316.90909090909093 880,316.90909090909093" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
@@ -30,7 +33,7 @@
 <path d="M660,269.0 C770.0,269.0 770.0,391.0909090909091 880,391.0909090909091" fill="none" stroke="#adb5bd" stroke-width="1.5" stroke-dasharray="5 4"/>
 <path d="M660,303.0 C770.0,303.0 770.0,428.1818181818182 880,428.1818181818182" fill="none" stroke="#adb5bd" stroke-width="1.5" stroke-dasharray="5 4"/>
 <path d="M660,405.0 C770.0,405.0 770.0,242.72727272727275 880,242.72727272727275" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
-<path d="M660,405.0 C770.0,405.0 770.0,168.54545454545456 880,168.54545454545456" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
+<path d="M660,405.0 C770.0,405.0 770.0,168.54545454545456 880,168.54545454545456" fill="none" stroke="#f59f00" stroke-width="2" stroke-opacity="0.8"/>
 <path d="M660,405.0 C770.0,405.0 770.0,205.63636363636363 880,205.63636363636363" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
 <path d="M660,405.0 C770.0,405.0 770.0,279.8181818181818 880,279.8181818181818" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
 <path d="M660,405.0 C770.0,405.0 770.0,539.4545454545455 880,539.4545454545455" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
@@ -84,9 +87,9 @@
 <rect x="430" y="527.0" width="230" height="28" rx="6" fill="#f1f3f5" stroke="#dee2e6"/>
 <text x="442" y="546.0" font-size="14" fill="#212529">internal-tools</text>
 <text x="650" y="546.0" font-size="11" fill="#868e96" text-anchor="end">cursor</text>
-<rect x="880" y="153.54545454545456" width="290" height="30" rx="6" fill="#fff0f3" stroke="#d6336c" stroke-width="1.6"/>
-<text x="892" y="173.54545454545456" font-size="14" font-weight="600" fill="#212529">Run shell commands</text>
-<text x="1180" y="173.54545454545456" font-size="12" fill="#d6336c">no approval</text>
+<rect x="880" y="153.54545454545456" width="290" height="30" rx="6" fill="#fff9db" stroke="#f59f00" stroke-width="1"/>
+<text x="892" y="173.54545454545456" font-size="14" font-weight="400" fill="#212529">Run shell commands</text>
+<text x="1180" y="173.54545454545456" font-size="12" fill="#e67700">limited</text>
 <rect x="880" y="190.63636363636363" width="290" height="30" rx="6" fill="#fff0f3" stroke="#d6336c" stroke-width="1.6"/>
 <text x="892" y="210.63636363636363" font-size="14" font-weight="600" fill="#212529">Write or delete local files</text>
 <text x="1180" y="210.63636363636363" font-size="12" fill="#d6336c">no approval</text>
@@ -123,5 +126,6 @@
 <text x="40" y="676" font-size="14" fill="#212529"><tspan font-weight="600">claude-code</tspan> · Credential stored in plain text in an agent config file <tspan fill="#868e96" font-size="12">ABR003 · ~/.claude.json :: projects[&quot;~/work/acme-api&quot;].mcpServers.stripe.env.STRIPE_SECRET_KEY</tspan></text>
 <line x1="40" x2="70" y1="720" y2="720" stroke="#d6336c" stroke-width="2.2"/><text x="78" y="725" font-size="12" fill="#868e96">used without asking</text>
 <line x1="220" x2="250" y1="720" y2="720" stroke="#adb5bd" stroke-width="1.5" stroke-dasharray="5 4"/><text x="258" y="725" font-size="12" fill="#868e96">asks you first</text>
+<line x1="380" x2="410" y1="720" y2="720" stroke="#f59f00" stroke-width="2"/><text x="418" y="725" font-size="12" fill="#868e96">pre-approved, limited scope</text>
 <text x="1260" y="725" font-size="12" fill="#868e96" text-anchor="end">github.com/opensilex-ai/agent-blast-radius</text>
 </svg>

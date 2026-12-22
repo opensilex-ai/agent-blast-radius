@@ -206,12 +206,12 @@ class Scanner:
             src = mode_src if bypass else broad_bash[0][1]
             self.edge(agent, "builtin", "fs_write", "anything the user can write (via shell)", False, src.file, src.key)
             self.edge(agent, "builtin", "network", "curl/wget via shell", False, src.file, src.key)
-            self.home_secrets(agent, src)
+            self.open_shell(agent, src)
         else:
             for r, s in b:
                 low = r.lower()
                 if any(t in low for t in ("curl", "wget", "http", "ssh ", "scp", "nc ")):
-                    self.edge(agent, "builtin", "network", f"pre-approved: {r}", False, s.file, s.key)
+                    self.edge(agent, "builtin", "network", f"any URL via {r}", False, s.file, s.key)
                 if any(t in low for t in ("aws ", "gcloud", "kubectl", "terraform", "az ")):
                     self.edge(agent, "builtin", "cloud", f"pre-approved: {r}", False, s.file, s.key)
                 if "gh " in low or "git push" in low:
@@ -251,6 +251,13 @@ class Scanner:
         if mcpjson:
             self.mcp_servers(agent, mcpjson.get("mcpServers") or {}, self.rel(mcpjson_path), "mcpServers", mcp_gated)
 
+    def open_shell(self, agent: str, src: Source) -> None:
+        """An unattended, unrestricted shell has everything the user's shell has."""
+        self.home_secrets(agent, src)
+        self.edge(agent, "builtin", "secrets", "any credential your user account can read (via shell)", False, src.file, src.key, "inferred")
+        self.edge(agent, "builtin", "cloud", "any cloud CLI you are logged in to (via shell)", False, src.file, src.key, "inferred")
+        self.edge(agent, "builtin", "code_host", "git/gh with your credentials (via shell)", False, src.file, src.key, "inferred")
+
     def home_secrets(self, agent: str, src: Source) -> None:
         for n in HOME_SECRETS:
             if (self.home / n).exists():
@@ -280,7 +287,8 @@ class Scanner:
         if full:
             self.edge(agent, "builtin", "shell", "any command, no sandbox", approval != "never" and asks_every_cmd, f, sk)
             self.edge(agent, "builtin", "fs_write", "anything the user can write", approval != "never" and asks_every_cmd, f, sk)
-            self.home_secrets(agent, Source(f, sk))
+            if not asks_every_cmd:
+                self.open_shell(agent, Source(f, sk))
         elif sandbox == "workspace-write":
             self.edge(agent, "builtin", "shell", "commands inside the sandbox", asks_every_cmd, f, ak)
             roots = ["workspace"] + [str(r) for r in (sww.get("writable_roots") or [])]
@@ -302,16 +310,24 @@ class Scanner:
             self.codex_yolo = Source(f, "approval_policy")
 
     # ---------- Cursor / Windsurf / Claude Desktop / Gemini / VS Code ----------
-    def json_client(self, agent: str, paths: list[Path], key: str = "mcpServers", gated=lambda _n: True, builtin=None) -> None:
+    def json_client(self, agent: str, paths: list[Path], key: str = "mcpServers", gated=lambda _n: True, builtin=None, normalize=None) -> None:
         found = False
         for p in paths:
             d = self.read_json(p)
             if not d:
                 continue
+            servers = d.get(key) or {}
+            if not isinstance(servers, dict):
+                continue
+            if normalize:
+                servers = {n: normalize(c) for n, c in servers.items() if isinstance(c, dict)}
+            if not servers and agent not in ("cursor",):
+                continue
             found = True
             self.add_agent(agent)
-            servers = d.get(key) or {}
-            trusted = {n for n, c in servers.items() if isinstance(c, dict) and c.get("trust") is True}
+            # Per-server "don't ask" switches: Gemini "trust", Cline "autoApprove", Roo "alwaysAllow".
+            trusted = {n for n, c in servers.items() if isinstance(c, dict)
+                       and (c.get("trust") is True or c.get("autoApprove") or c.get("alwaysAllow"))}
             self.mcp_servers(agent, servers, self.rel(p), key, lambda n: gated(n) and n not in trusted)
         if found and builtin:
             builtin(agent)
@@ -339,7 +355,14 @@ class Scanner:
             appdata / "Claude" / "claude_desktop_config.json",
         ])
         self.json_client("gemini-cli", [h / ".gemini" / "settings.json", pr / ".gemini" / "settings.json"])
-        self.json_client("vscode", [pr / ".vscode" / "mcp.json"], key="servers")
+        code_user = [h / ".config" / "Code" / "User", h / "Library" / "Application Support" / "Code" / "User", appdata / "Code" / "User"]
+        self.json_client("vscode", [pr / ".vscode" / "mcp.json"] + [c / "mcp.json" for c in code_user], key="servers")
+        self.json_client("cline", [c / "globalStorage" / "saoudrizwan.claude-dev" / "settings" / "cline_mcp_settings.json" for c in code_user])
+        self.json_client("roo-code", [c / "globalStorage" / "rooveterinaryinc.roo-cline" / "settings" / "mcp_settings.json" for c in code_user]
+                         + [pr / ".roo" / "mcp.json"])
+        self.json_client("amazon-q", [h / ".aws" / "amazonq" / "mcp.json", pr / ".amazonq" / "mcp.json"])
+        self.json_client("zed", [h / ".config" / "zed" / "settings.json", pr / ".zed" / "settings.json"], key="context_servers", normalize=_zed)
+        self.json_client("opencode", [h / ".config" / "opencode" / "opencode.json", pr / "opencode.json"], key="mcp", normalize=_opencode)
         # de-duplicate files_read
         self.scan.files_read = list(dict.fromkeys(self.scan.files_read))
         from .analyze import analyze
@@ -350,3 +373,23 @@ class Scanner:
 
 def scan(home: Path, project: Path) -> Scan:
     return Scanner(home.expanduser(), project).run()
+
+
+def _zed(c: dict) -> dict:
+    """Zed: {"command": {"path", "args", "env"}} or {"command", "args", "env"} or {"url"}."""
+    cmd = c.get("command")
+    if isinstance(cmd, dict):
+        return {"command": cmd.get("path", ""), "args": cmd.get("args") or [], "env": cmd.get("env") or {}}
+    return c
+
+
+def _opencode(c: dict) -> dict:
+    """opencode: {"type": "local", "command": [...], "environment": {...}} or {"type": "remote", "url": ...}."""
+    out = dict(c)
+    cmd = c.get("command")
+    if isinstance(cmd, list) and cmd:
+        out["command"], out["args"] = str(cmd[0]), [str(x) for x in cmd[1:]]
+    if "environment" in c:
+        out["env"] = c["environment"]
+    out.pop("type", None) if c.get("type") == "local" else None
+    return out

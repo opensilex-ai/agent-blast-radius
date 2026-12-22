@@ -17,3 +17,12 @@ jobs:
       - run: pip install -e . pytest
       - run: pytest -q
       - run: agent-blast-radius --demo --no-files
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hardened example passes
+        uses: ./
+        with:
+          path: examples/claude-code-hardened
+          fail-on: high

@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 614" width="1300" height="614" font-family="ui-sans-serif,system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<rect width="1300" height="614" fill="#ffffff"/>
+<text x="40" y="58" font-size="30" font-weight="700" fill="#212529">What your AI agents can reach</text>
+<text x="1212" y="60" font-size="44" font-weight="800" fill="#d6336c" text-anchor="end">69</text>
+<text x="1260" y="60" font-size="20" fill="#868e96" text-anchor="end">/100</text>
+<text x="1260" y="86" font-size="13" fill="#868e96" text-anchor="end">blast radius score · high</text>
+<text x="40" y="96" font-size="19" fill="#212529"><tspan font-weight="700" fill="#d6336c">8</tspan> of 12 kinds of access without asking you · 8 reachable · 2 agents · 2 MCP servers</text>
+<text x="40" y="124" font-size="13" fill="#868e96">Every line traces to a config file and key. Generated locally by agent-blast-radius.</text>
+<path d="M260,218.0 C345.0,218.0 345.0,184.0 430,184.0" fill="none" stroke="#adb5bd" stroke-width="1.5"/>
+<path d="M260,218.0 C345.0,218.0 345.0,252.0 430,252.0" fill="none" stroke="#adb5bd" stroke-width="1.5"/>
+<path d="M260,218.0 C345.0,218.0 345.0,320.0 430,320.0" fill="none" stroke="#adb5bd" stroke-width="1.5"/>
+<path d="M260,354.0 C345.0,354.0 345.0,388.0 430,388.0" fill="none" stroke="#adb5bd" stroke-width="1.5"/>
+<path d="M660,184.0 C770.0,184.0 770.0,235.0 880,235.0" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
+<path d="M660,184.0 C770.0,184.0 770.0,201.0 880,201.0" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
+<path d="M660,184.0 C770.0,184.0 770.0,167.0 880,167.0" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
+<path d="M660,184.0 C770.0,184.0 770.0,405.0 880,405.0" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
+<path d="M660,184.0 C770.0,184.0 770.0,269.0 880,269.0" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
+<path d="M660,184.0 C770.0,184.0 770.0,371.0 880,371.0" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
+<path d="M660,184.0 C770.0,184.0 770.0,303.0 880,303.0" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
+<path d="M660,320.0 C770.0,320.0 770.0,337.0 880,337.0" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
+<path d="M660,252.0 C770.0,252.0 770.0,405.0 880,405.0" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
+<path d="M660,388.0 C770.0,388.0 770.0,235.0 880,235.0" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
+<path d="M660,388.0 C770.0,388.0 770.0,167.0 880,167.0" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
+<path d="M660,388.0 C770.0,388.0 770.0,201.0 880,201.0" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
+<path d="M660,388.0 C770.0,388.0 770.0,269.0 880,269.0" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
+<path d="M660,388.0 C770.0,388.0 770.0,371.0 880,371.0" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
+<path d="M660,388.0 C770.0,388.0 770.0,303.0 880,303.0" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
+<path d="M660,388.0 C770.0,388.0 770.0,405.0 880,405.0" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
+<rect x="40" y="200.0" width="220" height="36" rx="18" fill="#212529"/>
+<text x="150.0" y="224.0" font-size="16" font-weight="600" fill="#fff" text-anchor="middle">claude-code</text>
+<rect x="40" y="336.0" width="220" height="36" rx="18" fill="#212529"/>
+<text x="150.0" y="360.0" font-size="16" font-weight="600" fill="#fff" text-anchor="middle">codex</text>
+<rect x="430" y="170.0" width="230" height="28" rx="6" fill="#f1f3f5" stroke="#dee2e6"/>
+<text x="442" y="189.0" font-size="14" fill="#212529">built-in tools</text>
+<text x="650" y="189.0" font-size="11" fill="#868e96" text-anchor="end">claude-code</text>
+<rect x="430" y="238.0" width="230" height="28" rx="6" fill="#f1f3f5" stroke="#dee2e6"/>
+<text x="442" y="257.0" font-size="14" fill="#212529">fetch</text>
+<text x="650" y="257.0" font-size="11" fill="#868e96" text-anchor="end">claude-code</text>
+<rect x="430" y="306.0" width="230" height="28" rx="6" fill="#f1f3f5" stroke="#dee2e6"/>
+<text x="442" y="325.0" font-size="14" fill="#212529">slack</text>
+<text x="650" y="325.0" font-size="11" fill="#868e96" text-anchor="end">claude-code</text>
+<rect x="430" y="374.0" width="230" height="28" rx="6" fill="#f1f3f5" stroke="#dee2e6"/>
+<text x="442" y="393.0" font-size="14" fill="#212529">built-in tools</text>
+<text x="650" y="393.0" font-size="11" fill="#868e96" text-anchor="end">codex</text>
+<rect x="880" y="152.0" width="290" height="30" rx="6" fill="#fff0f3" stroke="#d6336c" stroke-width="1.6"/>
+<text x="892" y="172.0" font-size="14" font-weight="600" fill="#212529">Run shell commands</text>
+<text x="1180" y="172.0" font-size="12" fill="#d6336c">no approval</text>
+<rect x="880" y="186.0" width="290" height="30" rx="6" fill="#fff0f3" stroke="#d6336c" stroke-width="1.6"/>
+<text x="892" y="206.0" font-size="14" font-weight="600" fill="#212529">Write or delete local files</text>
+<text x="1180" y="206.0" font-size="12" fill="#d6336c">no approval</text>
+<rect x="880" y="220.0" width="290" height="30" rx="6" fill="#fff0f3" stroke="#d6336c" stroke-width="1.6"/>
+<text x="892" y="240.0" font-size="14" font-weight="600" fill="#212529">Read local files</text>
+<text x="1180" y="240.0" font-size="12" fill="#d6336c">no approval</text>
+<rect x="880" y="254.0" width="290" height="30" rx="6" fill="#fff0f3" stroke="#d6336c" stroke-width="1.6"/>
+<text x="892" y="274.0" font-size="14" font-weight="600" fill="#212529">Credentials in reach</text>
+<text x="1180" y="274.0" font-size="12" fill="#d6336c">no approval</text>
+<rect x="880" y="288.0" width="290" height="30" rx="6" fill="#fff0f3" stroke="#d6336c" stroke-width="1.6"/>
+<text x="892" y="308.0" font-size="14" font-weight="600" fill="#212529">Code hosting (repos, PRs, issues)</text>
+<text x="1180" y="308.0" font-size="12" fill="#d6336c">no approval</text>
+<rect x="880" y="322.0" width="290" height="30" rx="6" fill="#fff0f3" stroke="#d6336c" stroke-width="1.6"/>
+<text x="892" y="342.0" font-size="14" font-weight="600" fill="#212529">Send messages (chat, email)</text>
+<text x="1180" y="342.0" font-size="12" fill="#d6336c">no approval</text>
+<rect x="880" y="356.0" width="290" height="30" rx="6" fill="#fff0f3" stroke="#d6336c" stroke-width="1.6"/>
+<text x="892" y="376.0" font-size="14" font-weight="600" fill="#212529">Cloud infrastructure</text>
+<text x="1180" y="376.0" font-size="12" fill="#d6336c">no approval</text>
+<rect x="880" y="390.0" width="290" height="30" rx="6" fill="#fff0f3" stroke="#d6336c" stroke-width="1.6"/>
+<text x="892" y="410.0" font-size="14" font-weight="600" fill="#212529">Make arbitrary network requests</text>
+<text x="1180" y="410.0" font-size="12" fill="#d6336c">no approval</text>
+<text x="40" y="462" font-size="15" font-weight="700" fill="#d6336c">Top risks</text>
+<text x="40" y="488" font-size="14" fill="#212529"><tspan font-weight="600">claude-code</tspan> · Prompt injection can turn into data theft without a human in the loop <tspan fill="#868e96" font-size="12">ABR001 · ./.mcp.json :: mcpServers.slack</tspan></text>
+<text x="40" y="514" font-size="14" fill="#212529"><tspan font-weight="600">codex</tspan> · Prompt injection can turn into data theft without a human in the loop <tspan fill="#868e96" font-size="12">ABR001 · ~/.codex/config.toml :: sandbox_mode</tspan></text>
+<text x="40" y="540" font-size="14" fill="#212529"><tspan font-weight="600">claude-code</tspan> · The agent can run any shell command without asking <tspan fill="#868e96" font-size="12">ABR002 · ./.claude/settings.json :: permissions.defaultMode</tspan></text>
+<line x1="40" x2="70" y1="584" y2="584" stroke="#d6336c" stroke-width="2.2"/><text x="78" y="589" font-size="12" fill="#868e96">used without asking</text>
+<line x1="220" x2="250" y1="584" y2="584" stroke="#adb5bd" stroke-width="1.5" stroke-dasharray="5 4"/><text x="258" y="589" font-size="12" fill="#868e96">asks you first</text>
+<line x1="380" x2="410" y1="584" y2="584" stroke="#f59f00" stroke-width="2"/><text x="418" y="589" font-size="12" fill="#868e96">pre-approved, limited scope</text>
+<text x="1260" y="589" font-size="12" fill="#868e96" text-anchor="end">github.com/opensilex-ai/agent-blast-radius</text>
+</svg>

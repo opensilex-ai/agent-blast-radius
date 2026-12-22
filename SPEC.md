@@ -1,4 +1,4 @@
-# agent-blast-radius v0.1 spec
+# agent-blast-radius spec (v0.1)
 
 ## Goal
 
@@ -19,7 +19,7 @@ Answer one question from local files, in one command: **what can my AI agents to
 
 ## Model
 
-- **Agent**: a client with its own config (claude-code, codex, cursor, claude-desktop, windsurf, gemini-cli, vscode).
+- **Agent**: a client with its own config (claude-code, codex, cursor, gemini-cli, claude-desktop, windsurf, vscode, cline, roo-code, zed, opencode, amazon-q).
 - **Via**: how access is granted: `builtin` (the agent's own tools) or an MCP server name.
 - **Capability**: one of 12 kinds of access: `shell`, `fs_write`, `fs_read`, `secrets`, `code_host`, `messaging`, `data_store`, `docs`, `cloud`, `payments`, `browser`, `network`.
 - **Edge**: agent → via → capability, with a scope (`detail`), `gated` (does a human approve each use?), `source` (file + key path) and `confidence` (`known` from the catalog or a documented default, `inferred` from names).
@@ -36,9 +36,26 @@ JSON output follows `schema/blast-radius.schema.json` (`"schema": "abr/v0.1"`).
 | Codex | Reads: always. Shell and writes inside the sandbox: unless `approval_policy = "untrusted"`. Network: only if `sandbox_workspace_write.network_access = true` or `danger-full-access` |
 | Cursor | Workspace reads and edits: always. Terminal: assumed gated (auto-run is not in a file) and flagged |
 | Gemini CLI | MCP servers with `"trust": true` |
-| Claude Desktop, Windsurf, VS Code | MCP tools are gated |
+| Cline / Roo Code | servers with a non-empty `autoApprove` / `alwaysAllow` list |
+| Claude Desktop, Windsurf, VS Code, Zed, opencode, Amazon Q | MCP tools are gated |
 
 An open shell (bypass or `Bash`/`Bash(*)`) also implies unattended writes anywhere the user can write, network egress, and reach to credential files that exist under `~`.
+
+## Three states
+
+Each grant is drawn as one of:
+
+- **no approval**: unattended and broad (an open shell, a server whose tools are auto-allowed, reads of the whole disk).
+- **limited**: unattended but narrow: commands pre-approved one by one (`Bash(npm run test:*)`), `WebFetch` for one domain, Codex's sandboxed shell.
+- **asks first**: a human approves each use.
+
+## Score
+
+`score = round(100 × Σ weight(c) × factor(c) / Σ weights)` over the 12 kinds of access, where `factor` is 1 for no approval, 0.5 for limited, 0.2 for asks first and 0 if unreachable, taking the worst grant for each kind across all agents. Weights: shell 16, payments 16, secrets 14, cloud 12, network 10, messaging 8, code hosting 8, data stores 8, file writes 6, browser 6, docs 4, file reads 2. Grades: ≥75 critical, ≥50 high, ≥25 moderate, else low. The score compares setups; it does not measure risk.
+
+## Sharing
+
+`--share` replaces absolute paths and paths under `~` (except dot-config files such as `~/.claude.json`) with `<path>`, the project key in `~/.claude.json` with `<project>`, and the names of MCP servers not in the catalog with `server-1`, `server-2`, .... Server targets become the catalog id. The score and counts do not change.
 
 ## Findings
 
@@ -56,11 +73,13 @@ An open shell (bypass or `Bash`/`Bash(*)`) also implies unattended writes anywhe
 
 ## Acceptance (v0.1)
 
-1. `uvx agent-blast-radius --demo` prints the same summary on every machine: 3 agents, 9 MCP servers, 11 kinds of access reachable, 9 without approval, 33 grants.
+1. `uvx agent-blast-radius --demo` prints the same summary on every machine: score 72, 3 agents, 9 MCP servers, 11 kinds of access reachable, 9 without approval, 33 grants.
 2. Every edge has a non-empty source file and key; tests fail otherwise.
 3. No credential value from the demo appears in any output format; tests check all five.
 4. An empty home directory produces no agents, no edges and no findings, and does not crash.
-5. One file per format: SVG (≤ 1300 px wide, readable as a screenshot), self-contained HTML, JSON, Mermaid.
+5. One file per format: SVG (≤ 1300 px wide, readable as a screenshot), self-contained HTML, JSON, Mermaid, badge.
+6. `--share` output contains no project path and no custom server name; tests check it.
+7. The hardened examples score below 25 with no high findings; the `yolo` example scores 50 or more.
 
 ## What stays out of this repo
 
@@ -69,6 +88,6 @@ Cross-team calibration of risk, verification of whether a policy actually blocks
 ## Next (v0.2 candidates)
 
 - `--probe`: start stdio MCP servers in a sandbox and read `tools/list` to replace catalog guesses with real tool names.
-- Org-managed Claude Code settings and Codex profiles.
+- Org-managed Claude Code settings, Codex profiles, Continue (YAML).
 - `diff` mode: what changed in reach since the last scan, for PR comments.
 - More catalog entries, with tests.

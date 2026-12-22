@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 434" width="1300" height="434" font-family="ui-sans-serif,system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<rect width="1300" height="434" fill="#ffffff"/>
+<text x="40" y="58" font-size="30" font-weight="700" fill="#212529">What your AI agents can reach</text>
+<text x="1212" y="60" font-size="44" font-weight="800" fill="#2b8a3e" text-anchor="end">16</text>
+<text x="1260" y="60" font-size="20" fill="#868e96" text-anchor="end">/100</text>
+<text x="1260" y="86" font-size="13" fill="#868e96" text-anchor="end">blast radius score · low</text>
+<text x="40" y="96" font-size="19" fill="#212529"><tspan font-weight="700" fill="#d6336c">3</tspan> of 12 kinds of access without asking you · 5 reachable · 1 agent · 1 MCP server</text>
+<text x="40" y="124" font-size="13" fill="#868e96">Every line traces to a config file and key. Generated locally by agent-blast-radius.</text>
+<path d="M260,252.0 C345.0,252.0 345.0,201.0 430,201.0" fill="none" stroke="#adb5bd" stroke-width="1.5"/>
+<path d="M260,252.0 C345.0,252.0 345.0,303.0 430,303.0" fill="none" stroke="#adb5bd" stroke-width="1.5"/>
+<path d="M660,201.0 C770.0,201.0 770.0,252.0 880,252.0" fill="none" stroke="#d6336c" stroke-width="2.2" stroke-opacity="0.75"/>
+<path d="M660,201.0 C770.0,201.0 770.0,211.2 880,211.2" fill="none" stroke="#adb5bd" stroke-width="1.5" stroke-dasharray="5 4"/>
+<path d="M660,201.0 C770.0,201.0 770.0,170.4 880,170.4" fill="none" stroke="#f59f00" stroke-width="2" stroke-opacity="0.8"/>
+<path d="M660,201.0 C770.0,201.0 770.0,333.6 880,333.6" fill="none" stroke="#f59f00" stroke-width="2" stroke-opacity="0.8"/>
+<path d="M660,303.0 C770.0,303.0 770.0,292.79999999999995 880,292.79999999999995" fill="none" stroke="#adb5bd" stroke-width="1.5" stroke-dasharray="5 4"/>
+<rect x="40" y="234.0" width="220" height="36" rx="18" fill="#212529"/>
+<text x="150.0" y="258.0" font-size="16" font-weight="600" fill="#fff" text-anchor="middle">claude-code</text>
+<rect x="430" y="187.0" width="230" height="28" rx="6" fill="#f1f3f5" stroke="#dee2e6"/>
+<text x="442" y="206.0" font-size="14" fill="#212529">built-in tools</text>
+<rect x="430" y="289.0" width="230" height="28" rx="6" fill="#f1f3f5" stroke="#dee2e6"/>
+<text x="442" y="308.0" font-size="14" fill="#212529">github</text>
+<rect x="880" y="155.4" width="290" height="30" rx="6" fill="#fff9db" stroke="#f59f00" stroke-width="1"/>
+<text x="892" y="175.4" font-size="14" font-weight="400" fill="#212529">Run shell commands</text>
+<text x="1180" y="175.4" font-size="12" fill="#e67700">limited</text>
+<rect x="880" y="196.2" width="290" height="30" rx="6" fill="#f8f9fa" stroke="#ced4da" stroke-width="1"/>
+<text x="892" y="216.2" font-size="14" font-weight="400" fill="#212529">Write or delete local files</text>
+<text x="1180" y="216.2" font-size="12" fill="#868e96">asks first</text>
+<rect x="880" y="237.0" width="290" height="30" rx="6" fill="#fff0f3" stroke="#d6336c" stroke-width="1.6"/>
+<text x="892" y="257.0" font-size="14" font-weight="600" fill="#212529">Read local files</text>
+<text x="1180" y="257.0" font-size="12" fill="#d6336c">no approval</text>
+<rect x="880" y="277.79999999999995" width="290" height="30" rx="6" fill="#f8f9fa" stroke="#ced4da" stroke-width="1"/>
+<text x="892" y="297.79999999999995" font-size="14" font-weight="400" fill="#212529">Code hosting (repos, PRs, issues)</text>
+<text x="1180" y="297.79999999999995" font-size="12" fill="#868e96">asks first</text>
+<rect x="880" y="318.6" width="290" height="30" rx="6" fill="#fff9db" stroke="#f59f00" stroke-width="1"/>
+<text x="892" y="338.6" font-size="14" font-weight="400" fill="#212529">Make arbitrary network requests</text>
+<text x="1180" y="338.6" font-size="12" fill="#e67700">limited</text>
+<line x1="40" x2="70" y1="404" y2="404" stroke="#d6336c" stroke-width="2.2"/><text x="78" y="409" font-size="12" fill="#868e96">used without asking</text>
+<line x1="220" x2="250" y1="404" y2="404" stroke="#adb5bd" stroke-width="1.5" stroke-dasharray="5 4"/><text x="258" y="409" font-size="12" fill="#868e96">asks you first</text>
+<line x1="380" x2="410" y1="404" y2="404" stroke="#f59f00" stroke-width="2"/><text x="418" y="409" font-size="12" fill="#868e96">pre-approved, limited scope</text>
+<text x="1260" y="409" font-size="12" fill="#868e96" text-anchor="end">github.com/opensilex-ai/agent-blast-radius</text>
+</svg>
