@@ -16,7 +16,7 @@ uvx agent-blast-radius
 
 One command. Runs locally. No API key, no account, nothing sent anywhere.
 
-<img src="docs/art/blast-radius-demo.svg" alt="agent-blast-radius graph: three agents, their MCP servers and built-in tools, and the twelve kinds of access they reach" width="900">
+<img src="docs/art/blast-radius-story.svg" alt="agent-blast-radius on the demo setup, step by step: three agents, their MCP servers and built-in tools, the twelve kinds of access they reach, which need no approval, and one prompt-injection path" width="900">
 
 </div>
 
@@ -70,8 +70,10 @@ Two configs for the same kind of project. Both are in [`examples/`](examples/), 
 
 | `examples/yolo`: bypass mode + full-access Codex | `examples/claude-code-hardened` |
 |---|---|
-| <img src="docs/art/example-yolo.svg" width="440" alt="examples/yolo: 69 of 100"> | <img src="docs/art/example-claude-code-hardened.svg" width="440" alt="examples/claude-code-hardened: 16 of 100"> |
+| <img src="docs/art/wheel-yolo.svg" width="400" alt="Blast radius wheel for examples/yolo: 69 of 100"> | <img src="docs/art/wheel-claude-code-hardened.svg" width="400" alt="Blast radius wheel for examples/claude-code-hardened: 16 of 100"> |
 | **69/100**: the agent can run anything, read any credential and send it anywhere | **16/100**: commands are pre-approved one by one, `.env` is denied, `curl` is blocked |
+
+Each wheel has one slice per kind of access. A full-length red slice needs no approval, a mid-length amber one is pre-approved for a narrow scope, a short dashed green one asks first, and an empty slice is out of reach.
 
 ## Share your score
 
