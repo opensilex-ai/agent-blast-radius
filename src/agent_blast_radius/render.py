@@ -10,6 +10,18 @@ from .model import CAPABILITIES, Scan, _factor, grade
 RED, AMBER, GREY, INK, PAPER, MUTED = "#d6336c", "#f59f00", "#adb5bd", "#212529", "#ffffff", "#868e96"
 SEV = {"high": RED, "medium": AMBER, "low": MUTED}
 
+# Graph colours. "light" is the README picture; "dark" matches the Silex neon frog
+# (dark pond, glowing tubes) and is what the HTML report uses.
+THEMES = {
+    "light": dict(paper=PAPER, ink=INK, muted=MUTED, red=RED, amber=AMBER, amber_text="#e67700", green="#2b8a3e", grey=GREY,
+                  agent_fill=INK, agent_stroke=INK, agent_text="#fff", via_fill="#f1f3f5", via_stroke="#dee2e6",
+                  open_fill="#fff0f3", limited_fill="#fff9db", asks_fill="#f8f9fa", asks_stroke="#ced4da", grid=None),
+    "dark": dict(paper="#07110D", ink="#DDF3E8", muted="#7FA494", red="#FF4D5E", amber="#FFC53D", amber_text="#FFC53D", green="#46FFB0", grey="#3D5A4D",
+                 agent_fill="#0B1914", agent_stroke="#46FFB0", agent_text="#E9FFF5", via_fill="#0F211A", via_stroke="#1A3529",
+                 open_fill="#2A0E14", limited_fill="#2A2108", asks_fill="#0B1914", asks_stroke="#1A3529", grid="#46FFB0"),
+}
+SEV_DARK = {"high": "#FF4D5E", "medium": "#FFC53D", "low": "#7FA494"}
+
 
 def _n(k: int, word: str) -> str:
     return f"{k} {word}" if k == 1 else f"{k} {word}s"
@@ -78,7 +90,7 @@ def terminal(scan: Scan, color: bool = True) -> str:
 
 
 # ---------------- SVG ----------------
-def svg(scan: Scan) -> str:
+def svg(scan: Scan, theme: str = "light") -> str:
     pairs = _pairs(scan)
     agents = scan.agents
     vias: list[tuple[str, str]] = []
@@ -107,15 +119,23 @@ def svg(scan: Scan) -> str:
     yc = dict(zip(caps, ys(len(caps))))
     s = scan.summary()
     e = html.escape
+    P = THEMES[theme]
+    RED, AMBER, GREY, INK, MUTED = P["red"], P["amber"], P["grey"], P["ink"], P["muted"]
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" font-family="ui-sans-serif,system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">',
-         f'<rect width="{W}" height="{H}" fill="{PAPER}"/>',
-         f'<text x="40" y="58" font-size="30" font-weight="700" fill="{INK}">What your AI agents can reach</text>',
-         f'<text x="{W-88}" y="60" font-size="44" font-weight="800" fill="{RED if s["score"] >= 50 else AMBER if s["score"] >= 25 else "#2b8a3e"}" text-anchor="end">{s["score"]}</text>',
-         f'<text x="{W-40}" y="60" font-size="20" fill="{MUTED}" text-anchor="end">/100</text>',
-         f'<text x="{W-40}" y="86" font-size="13" fill="{MUTED}" text-anchor="end">blast radius score · {grade(s["score"])}</text>',
-         f'<text x="40" y="96" font-size="19" fill="{INK}"><tspan font-weight="700" fill="{RED}">{s["capabilities_without_approval"]}</tspan> of {len(CAPABILITIES)} kinds of access without asking you · '
-         f'{s["capabilities_reached"]} reachable · {_n(s["agents"], "agent")} · {_n(s["mcp_servers"], "MCP server")}</text>',
-         f'<text x="40" y="124" font-size="13" fill="{MUTED}">Every line traces to a config file and key. Generated locally by agent-blast-radius.</text>']
+         f'<rect width="{W}" height="{H}" fill="{P["paper"]}"/>']
+    if P["grid"]:
+        o.append(f'<defs><pattern id="g" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="{P["grid"]}" stroke-opacity="0.07"/></pattern>'
+                 f'<filter id="glow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="3"/></filter></defs>'
+                 f'<rect width="{W}" height="{H}" fill="url(#g)"/>')
+    score_col = RED if s["score"] >= 50 else AMBER if s["score"] >= 25 else P["green"]
+    o += [f'<text x="40" y="58" font-size="30" font-weight="700" fill="{INK}">What your AI agents can reach</text>',
+          (f'<text x="{W-88}" y="60" font-size="44" font-weight="800" fill="{score_col}" text-anchor="end" filter="url(#glow)" opacity="0.8">{s["score"]}</text>' if P["grid"] else ""),
+          f'<text x="{W-88}" y="60" font-size="44" font-weight="800" fill="{score_col}" text-anchor="end">{s["score"]}</text>',
+          f'<text x="{W-40}" y="60" font-size="20" fill="{MUTED}" text-anchor="end">/100</text>',
+          f'<text x="{W-40}" y="86" font-size="13" fill="{MUTED}" text-anchor="end">blast radius score · {grade(s["score"])}</text>',
+          f'<text x="40" y="96" font-size="19" fill="{INK}"><tspan font-weight="700" fill="{RED}">{s["capabilities_without_approval"]}</tspan> of {len(CAPABILITIES)} kinds of access without asking you · '
+          f'{s["capabilities_reached"]} reachable · {_n(s["agents"], "agent")} · {_n(s["mcp_servers"], "MCP server")}</text>',
+          f'<text x="40" y="124" font-size="13" fill="{MUTED}">Every line traces to a config file and key. Generated locally by agent-blast-radius.</text>']
     # links
     for (ag, via) in vias:
         x1, y1, x2, y2 = x_agent + wa, ya[ag], x_via, yv[(ag, via)]
@@ -132,12 +152,12 @@ def svg(scan: Scan) -> str:
     # nodes
     for a in agents:
         y = ya[a]
-        o.append(f'<rect x="{x_agent}" y="{y-18}" width="{wa}" height="36" rx="18" fill="{INK}"/>')
-        o.append(f'<text x="{x_agent+wa/2}" y="{y+6}" font-size="16" font-weight="600" fill="#fff" text-anchor="middle">{e(a)}</text>')
+        o.append(f'<rect x="{x_agent}" y="{y-18}" width="{wa}" height="36" rx="18" fill="{P["agent_fill"]}"' + (f' stroke="{P["agent_stroke"]}" stroke-width="1.6"' if P["grid"] else "") + '/>')
+        o.append(f'<text x="{x_agent+wa/2}" y="{y+6}" font-size="16" font-weight="600" fill="{P["agent_text"]}" text-anchor="middle">{e(a)}</text>')
     for (ag, via) in vias:
         y = yv[(ag, via)]
         label = "built-in tools" if via == "builtin" else via
-        o.append(f'<rect x="{x_via}" y="{y-14}" width="{wv}" height="28" rx="6" fill="#f1f3f5" stroke="#dee2e6"/>')
+        o.append(f'<rect x="{x_via}" y="{y-14}" width="{wv}" height="28" rx="6" fill="{P["via_fill"]}" stroke="{P["via_stroke"]}"/>')
         o.append(f'<text x="{x_via+12}" y="{y+5}" font-size="14" fill="{INK}">{e(label[:26])}</text>')
         if len(agents) > 1:
             o.append(f'<text x="{x_via+wv-10}" y="{y+5}" font-size="11" fill="{MUTED}" text-anchor="end">{e(ag)}</text>')
@@ -145,11 +165,11 @@ def svg(scan: Scan) -> str:
         y = yc[cap]
         st = cap_state[cap]
         ung = st == "open"
-        fill = "#fff0f3" if ung else "#fff9db" if st == "limited" else "#f8f9fa"
-        stroke = RED if ung else AMBER if st == "limited" else "#ced4da"
+        fill = P["open_fill"] if ung else P["limited_fill"] if st == "limited" else P["asks_fill"]
+        stroke = RED if ung else AMBER if st == "limited" else P["asks_stroke"]
         o.append(f'<rect x="{x_cap}" y="{y-15}" width="{wc}" height="30" rx="6" fill="{fill}" stroke="{stroke}" stroke-width="{1.6 if ung else 1}"/>')
         o.append(f'<text x="{x_cap+12}" y="{y+5}" font-size="14" font-weight="{600 if ung else 400}" fill="{INK}">{e(CAPABILITIES[cap])}</text>')
-        o.append(f'<text x="{x_cap+wc+10}" y="{y+5}" font-size="12" fill="{RED if ung else "#e67700" if st == "limited" else MUTED}">{"no approval" if ung else "limited" if st == "limited" else "asks first"}</text>')
+        o.append(f'<text x="{x_cap+wc+10}" y="{y+5}" font-size="12" fill="{RED if ung else P["amber_text"] if st == "limited" else MUTED}">{"no approval" if ung else "limited" if st == "limited" else "asks first"}</text>')
     if highs:
         y0 = top + n * row + 40
         o.append(f'<text x="40" y="{y0}" font-size="15" font-weight="700" fill="{RED}">Top risks</text>')
@@ -160,32 +180,56 @@ def svg(scan: Scan) -> str:
     o.append(f'<line x1="380" x2="410" y1="{H-30}" y2="{H-30}" stroke="{AMBER}" stroke-width="2"/><text x="418" y="{H-25}" font-size="12" fill="{MUTED}">pre-approved, limited scope</text>')
     o.append(f'<text x="{W-40}" y="{H-25}" font-size="12" fill="{MUTED}" text-anchor="end">github.com/opensilex-ai/agent-blast-radius</text>')
     o.append("</svg>")
-    return "\n".join(o)
+    return "\n".join(x for x in o if x)
 
 
 # ---------------- HTML ----------------
 def html_report(scan: Scan) -> str:
+    """The full report, styled like the Silex neon frog: a dark pond, glowing state colours."""
     e = html.escape
+    sc = scan.score()
+    state = "high" if sc >= 50 else "warn" if sc >= 25 or any(f.severity == "high" for f in scan.findings) else "safe"
     rows = []
     for f in scan.findings:
         ev = "<br>".join(e(str(x)) for x in f.evidence)
-        rows.append(f'<tr><td><b style="color:{SEV[f.severity]}">{f.severity}</b></td><td>{f.id}</td><td>{e(f.agent)}</td>'
+        rows.append(f'<tr class="sev-{f.severity}"><td><b class="sev">{f.severity}</b></td><td>{f.id}</td><td>{e(f.agent)}</td>'
                     f'<td><b>{e(f.title)}</b><br><span class="m">{e(f.why)}</span>'
-                    + (f'<br><span style="color:#2b8a3e">Fix: {e(f.fix)}</span>' if f.fix else "") + f'</td><td class="src">{ev}</td></tr>')
+                    + (f'<div class="fix"><b>Fix</b> {e(f.fix)}</div>' if f.fix else "") + f'</td><td class="src">{ev}</td></tr>')
     grants = []
     for g in scan.edges:
         grants.append(f'<tr><td>{e(g.agent)}</td><td>{e(g.via)}</td><td>{e(g.capability)}</td><td>{e(g.detail)}</td>'
-                      f'<td>{"asks first" if g.gated else "<b style=color:" + RED + ">no approval</b>"}</td>'
+                      f'<td>{"<span class=m>asks first</span>" if g.gated else "<b class=open>no approval</b>"}</td>'
                       f'<td class="src">{e(str(g.source))}{" (inferred)" if g.confidence == "inferred" else ""}</td></tr>')
-    return f"""<!doctype html><html><head><meta charset="utf-8"><title>agent-blast-radius report</title>
-<style>body{{font:14px/1.5 ui-sans-serif,system-ui,sans-serif;color:{INK};max-width:1240px;margin:24px auto;padding:0 16px}}
-table{{border-collapse:collapse;width:100%;margin:8px 0 28px}}td,th{{border-bottom:1px solid #e9ecef;padding:6px 8px;text-align:left;vertical-align:top}}
-.m{{color:{MUTED}}}.src{{font:12px ui-monospace,Menlo,monospace;color:#495057}}svg{{max-width:100%;height:auto;border:1px solid #e9ecef;border-radius:8px}}</style></head><body>
-{svg(scan)}
-<h2>Findings ({len(scan.findings)})</h2><table><tr><th>Severity</th><th>ID</th><th>Agent</th><th>Finding</th><th>Evidence</th></tr>{''.join(rows) or '<tr><td colspan=5>None</td></tr>'}</table>
-<h2>Every grant, with its source ({len(scan.edges)})</h2><table><tr><th>Agent</th><th>Via</th><th>Access</th><th>Scope</th><th>Approval</th><th>Source</th></tr>{''.join(grants)}</table>
-<p class="m">Files read: {e(', '.join(scan.files_read))}. Nothing was executed and nothing left this machine. Credential values are never read into this report.</p>
-</body></html>"""
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>agent-blast-radius report</title>
+<style>
+:root{{color-scheme:dark;--bg:#07110D;--panel:#0B1914;--line:#1A3529;--ink:#DDF3E8;--muted:#7FA494;--code:#B9D9CA;--green:#46FFB0;--amber:#FFC53D;--red:#FF4D5E;--tube:var(--green);--glow:#2BFF9C}}
+body.st-warn{{--tube:var(--amber);--glow:#FFB020}}body.st-high{{--tube:var(--red);--glow:#FF2A3D}}
+*{{box-sizing:border-box}}
+body{{margin:0;background:linear-gradient(rgba(70,255,176,.04) 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,rgba(70,255,176,.04) 1px,transparent 1px) 0 0/28px 28px,var(--bg);color:var(--ink);font:14px/1.55 ui-rounded,"SF Pro Rounded",ui-sans-serif,system-ui,sans-serif}}
+main{{max-width:1240px;margin:0 auto;padding:28px 16px 48px}}
+.tank{{margin:0 0 22px}}.tube{{position:relative;height:14px;border:1.5px solid var(--tube);border-radius:999px;overflow:hidden;box-shadow:0 0 10px color-mix(in srgb,var(--glow) 45%,transparent),inset 0 0 6px color-mix(in srgb,var(--glow) 25%,transparent)}}
+.water{{position:absolute;inset:0 auto 0 0;background:color-mix(in srgb,var(--glow) 45%,transparent);border-right:1.5px solid #fff}}
+.tick{{position:absolute;top:0;bottom:0;width:1px;background:color-mix(in srgb,var(--tube) 35%,transparent)}}
+.marks{{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;color:var(--muted);font-size:12px;margin-top:4px}}
+.graph{{border:1px solid color-mix(in srgb,var(--tube) 35%,var(--line));border-radius:12px;overflow:auto;box-shadow:0 0 24px color-mix(in srgb,var(--glow) 12%,transparent)}}
+.graph svg{{display:block;max-width:100%;height:auto}}
+h2{{margin:34px 0 10px;font-size:18px}}
+.wrap{{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}}
+table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}}
+th{{color:var(--muted);font-weight:600;font-size:12.5px}}tr:last-child td{{border-bottom:0}}
+.m{{color:var(--muted)}}.src{{font:12px ui-monospace,Menlo,monospace;color:var(--code)}}
+.sev{{text-transform:none}}.sev-high .sev,.open{{color:var(--red)}}.sev-medium .sev{{color:var(--amber)}}.sev-low .sev{{color:var(--muted)}}
+.sev-high td:first-child{{box-shadow:inset 3px 0 0 var(--red)}}.sev-medium td:first-child{{box-shadow:inset 3px 0 0 var(--amber)}}
+.fix{{margin-top:6px;padding:6px 9px;border:1px solid rgba(70,255,176,.4);border-radius:8px;background:rgba(70,255,176,.06)}}.fix b{{color:var(--green);margin-right:4px}}
+.foot{{margin-top:22px}}
+</style></head><body class="st-{state}"><main>
+<div class="tank" aria-label="Blast radius {sc} of 100"><div class="tube"><div class="water" style="width:{sc}%"></div><i class="tick" style="left:25%"></i><i class="tick" style="left:50%"></i><i class="tick" style="left:75%"></i></div>
+<div class="marks"><span>low</span><span>moderate</span><span>high</span><span>critical</span></div></div>
+<div class="graph">{svg(scan, theme="dark")}</div>
+<h2>Findings ({len(scan.findings)})</h2><div class="wrap"><table><tr><th>Severity</th><th>ID</th><th>Agent</th><th>Finding</th><th>Evidence</th></tr>{''.join(rows) or '<tr><td colspan=5 class=m>None</td></tr>'}</table></div>
+<h2>Every grant, with its source ({len(scan.edges)})</h2><div class="wrap"><table><tr><th>Agent</th><th>Via</th><th>Access</th><th>Scope</th><th>Approval</th><th>Source</th></tr>{''.join(grants)}</table></div>
+<p class="m foot">Files read: {e(', '.join(scan.files_read))}. Nothing was executed and nothing left this machine. Credential values are never read into this report.</p>
+</main></body></html>"""
 
 
 # ---------------- Mermaid ----------------
