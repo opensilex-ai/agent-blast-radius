@@ -34,6 +34,21 @@ LIGHT = {  # tube, body tint (neon, so the body reads on white), eyes
     "high": ("#E0243A", "#FF4D5E", "#0B2A1E"),
 }
 SRC = DIR / "source"
+# Light theme: colours that flow slowly through the body, plus a sheen that sweeps across now
+# and then, so the glass looks lit from inside rather than flat.
+FLOW = {
+    "safe": ("#5CF2FF", "#46FFB0", "#B4FF5A"),
+    "scan": ("#5CF2FF", "#46FFB0", "#B4FF5A"),
+    "warn": ("#FFE45C", "#FFC53D", "#FF9440"),
+    "high": ("#FF8A98", "#FF4D5E", "#FF4FB8"),
+}
+FLOW_CSS = """
+.flow { animation: flow 9s linear infinite; }
+@keyframes flow { from { transform: translate(0, 0); } to { transform: translate(-160px, -160px); } }
+.sheen { animation: sheen 7s ease-in-out infinite; }
+@keyframes sheen { 0% { transform: translateX(-260px); } 45%, 100% { transform: translateX(260px); } }
+@media (prefers-reduced-motion: reduce) { .flow, .sheen { animation: none; } }
+"""
 
 # Extra motion, added to every frog. Eyes: pupils wander and roll (safe), track the
 # sweep (scan), or the half-closed eyes glance side to side (warn, high). Body: an
@@ -133,6 +148,15 @@ def light_svg(state):
         g = re.sub(r'(<stop offset="1") stop-color="[^"]+" stop-opacity="[0-9.]+"', rf'\1 stop-color="{body}" stop-opacity="0.26"', g)
         return g
     s = re.sub(r'(<linearGradient id="ffg".*?</linearGradient>)', tint, s, flags=re.S)
+    a, b, c = FLOW[state]
+    stops = "".join(f'<stop offset="{o}" stop-color="{col}"></stop>' for o, col in ((0, a), (0.33, b), (0.66, c), (1, a)))
+    s = s.replace("</defs>", f'<linearGradient id="flowg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="160" y2="160" spreadMethod="repeat">{stops}</linearGradient>'
+                  '<linearGradient id="sheeng" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0"></stop>'
+                  '<stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.75"></stop><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"></stop></linearGradient></defs>', 1)
+    # the flowing colour and the sheen sit inside the body, under the grid and the outline
+    s = s.replace('fill="url(#ffg)"></path>', 'fill="url(#ffg)"></path><g clip-path="url(#fc)"><rect class="flow" x="-460" y="-460" width="960" height="960" fill="url(#flowg)" opacity="0.5"></rect>'
+                  '<rect class="sheen" x="40" y="-20" width="60" height="240" fill="url(#sheeng)" transform="skewX(-18)"></rect></g>', 1)
+    s = s.replace("</style>", FLOW_CSS + "</style>", 1)
     s = s.replace(f'stroke="{core}" stroke-width="1.2"', 'stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="1.2"')
     s = s.replace('stroke="#07110D"', 'stroke="#FFFFFF"').replace('fill="#07110D"', 'fill="#FFFFFF"')
     s = s.replace('fill-opacity="0.34"', 'fill-opacity="0.22"')
