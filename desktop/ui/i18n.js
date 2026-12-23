@@ -39,12 +39,12 @@
       rescan: "Scan again",
       local: "Local scan, nothing sent",
       askTitle: "Hand this finding to Claude",
-      askBody: "This is everything that leaves your machine: this one finding, no credential values, no other config.",
+      askBody: "This is everything that would leave your machine: this one finding, no credential values, no other config. Copying keeps it on the clipboard until you paste it or copy something else.",
       askCopy: "Copy only",
       askSend: "Copy and open Claude",
       askCancel: "Cancel",
-      askCopied: "Copied. Paste it into Claude Code or any chat.",
-      askOpened: "Copied, and Claude is open in your browser.",
+      askCopied: "Copied. Paste it into Claude Code or any chat. It stays on the clipboard until you paste or copy something else.",
+      askOpened: "Copied. Claude is open — paste the prompt. It stays on the clipboard until you paste or copy something else.",
       askPrompt: (f) =>
         `agent-blast-radius flagged this in my AI coding agent's config. Explain the risk and tell me exactly what to change.\n\n` +
         `Finding: ${f.id} (${f.severity}) ${f.title}\nAgent: ${f.agent}\nWhy: ${f.why}\n` +

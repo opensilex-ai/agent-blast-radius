@@ -5,8 +5,10 @@ const fs = require("fs");
 const path = require("path");
 
 const scanner = require("./lib/scanner");
-const { candidates, resolveReported, defaultHome } = require("./lib/paths");
+const { candidates, resolveReported, defaultHome, allowOpen } = require("./lib/paths");
 const { watch } = require("./lib/watcher");
+const { guardWindow } = require("./lib/nav");
+const { claudeNewUrl } = require("./lib/ask");
 const diff = require("./lib/diff");
 const demo = require("./lib/demo");
 const { t, grade } = require("./ui/i18n");
@@ -206,6 +208,7 @@ function createPet() {
     alwaysOnTop: true,
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  guardWindow(pet, [path.join(__dirname, "ui", "pet.html")], (url) => shell.openExternal(url));
   pet.setAlwaysOnTop(true, "floating");
   if (process.platform === "darwin") pet.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   pet.loadFile(path.join(__dirname, "ui", "pet.html"));
@@ -261,6 +264,7 @@ function createPopup() {
     backgroundColor: "#07110D",
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  guardWindow(popup, [path.join(__dirname, "ui", "popup.html")], (url) => shell.openExternal(url));
   popup.loadFile(path.join(__dirname, "ui", "popup.html"));
   popup.on("blur", () => {
     if (!popup.webContents.isDevToolsOpened() && !process.env.ABR_KEEP_OPEN) popup.hide();
@@ -336,16 +340,17 @@ ipcMain.handle("popup:height", (_e, h) => {
   placePopup();
 });
 ipcMain.handle("file:open", (_e, reported) => {
-  const p = resolveReported(reported, target.home, target.project);
+  const p = allowOpen(reported, state.result, target.home, target.project);
   if (p && fs.existsSync(p)) shell.showItemInFolder(p);
 });
 // "Ask about this": nothing leaves the machine unless the user picks "Copy and open Claude".
+// The prompt stays on the clipboard; Claude opens as a blank chat so paths never enter the URL.
 ipcMain.handle("ask:copy", (_e, text) => {
   clipboard.writeText(String(text));
 });
 ipcMain.handle("ask:open", (_e, text) => {
   clipboard.writeText(String(text));
-  shell.openExternal("https://claude.ai/new?q=" + encodeURIComponent(String(text)));
+  shell.openExternal(claudeNewUrl());
 });
 
 // ---------- start ----------

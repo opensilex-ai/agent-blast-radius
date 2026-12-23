@@ -238,7 +238,7 @@ body.light-desk .notif{background:rgba(250,252,249,.97);color:#26302a}body.light
       if (m.type === "report") report();
       if (m.type === "file") say(`In the app this shows ${String(m.file).replace(/[<>&]/g, "")} in Finder or Explorer.`);
       if (m.type === "rescan") send();
-      if (m.type === "ask-open") say("The preview only copied the text. The app also opens Claude in your browser with it.");
+      if (m.type === "ask-open") say("The preview only copied the text. The app copies the prompt and opens a blank Claude chat; paste it yourself. It stays on the clipboard until you paste or copy something else.");
     }
   });
 

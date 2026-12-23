@@ -8,7 +8,8 @@ into assets/mascot/:
                            (and follow the scan light while scanning) and, now and then,
                            a stretch of the whole body
   frog-light-{state}.svg   the same for light backgrounds: darker tube, faint glow, dark
-                           eyes, and a neon-tinted body so it doesn't vanish on white
+                           eyes, neon colours flowing through the body, and a sheen
+                           that sweeps across now and then so it reads on white
   tray-{dark|light}-{state}-{16|32|64}.png and @2x   menu bar / tray icons
 Tray icons are simplified: outline colour, how full the body is, and the eye shape tell
 the states apart, readable at 16px. Needs Pillow; the app itself needs nothing.
