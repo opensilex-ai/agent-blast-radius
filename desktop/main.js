@@ -1,6 +1,6 @@
-// agent-blast-radius desktop: a frog that sits on your desktop, re-scans when an agent
-// config changes, and puts on its Santa hat when something needs your attention.
-const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, shell, clipboard, dialog, nativeImage, screen } = require("electron");
+// agent-blast-radius desktop: the Silex neon frog sits on your desktop, re-scans when an
+// agent config changes, and fills up (safe -> warn -> high) when something needs you.
+const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, shell, clipboard, dialog, nativeImage, nativeTheme, screen } = require("electron");
 const fs = require("fs");
 const path = require("path");
 
@@ -20,7 +20,7 @@ const opt = (name) => {
 
 const DEMO = flag("--demo");
 const L = t();
-const ASSETS = path.join(__dirname, "assets");
+const ASSETS = path.join(__dirname, "assets", "mascot");
 const POPUP_W = 380;
 const PET_W = 220;
 const PET_H = 230;
@@ -56,6 +56,7 @@ const snoozed = () => Date.now() < snoozedUntil;
 // ---------- scanning ----------
 async function rescan({ reason = "change" } = {}) {
   state = { ...state, status: "scanning" };
+  updateTray();
   push();
   try {
     const result = await scanner.scanJson(target);
@@ -98,15 +99,21 @@ function topFinding() {
 }
 
 // ---------- tray (kept as a fallback when the frog is hidden) ----------
-function trayImage(mood) {
-  return nativeImage.createFromPath(path.join(ASSETS, `tray-${mood}.png`));
+const ART = { calm: "safe", uneasy: "warn", alarmed: "high" };
+const theme = () => (nativeTheme.shouldUseDarkColors ? "dark" : "light");
+function artState() {
+  if (state.status === "scanning" || !state.result) return "scan";
+  return ART[diff.mood(state.result)];
+}
+function trayImage(st) {
+  // tray-dark-* for a dark menu bar or taskbar, tray-light-* for a light one; @2x is picked up by itself
+  return nativeImage.createFromPath(path.join(ASSETS, `tray-${theme()}-${st}-16.png`));
 }
 
 function updateTray() {
   if (!tray) return;
   const r = state.result;
-  const mood = r ? diff.mood(r) : "calm";
-  tray.setImage(trayImage(mood));
+  tray.setImage(trayImage(artState()));
   if (process.platform === "darwin") tray.setTitle(r ? ` ${r.summary.score}` : "");
   tray.setToolTip(r ? L.trayTip(r.summary.score, L.grade[grade(r.summary.score)]) : "agent-blast-radius");
   tray.setContextMenu(buildMenu());
@@ -171,7 +178,7 @@ function notify(why, change, result) {
   lastNotified = key;
   pet?.webContents.send("bubble", L.attention);
   if (!Notification.isSupported()) return;
-  const n = new Notification({ title, body, icon: path.join(ASSETS, "frog-hat-256.png") });
+  const n = new Notification({ title, body, icon: path.join(ASSETS, `tray-dark-${artState()}-64@2x.png`) });
   n.on("click", () => showPopup(why.lead ? diff.findingKey(why.lead) : null));
   n.show();
 }
@@ -251,7 +258,7 @@ function createPopup() {
     fullscreenable: false,
     skipTaskbar: true,
     alwaysOnTop: true,
-    backgroundColor: "#f7fbf4",
+    backgroundColor: "#07110D",
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   popup.loadFile(path.join(__dirname, "ui", "popup.html"));
@@ -304,7 +311,7 @@ function push() {
 }
 
 function publicState() {
-  return { ...state, project: target.project, demo: DEMO, snoozed: snoozed() };
+  return { ...state, project: target.project, demo: DEMO, snoozed: snoozed(), theme: theme() };
 }
 
 async function openReport() {
@@ -360,7 +367,8 @@ app.whenReady().then(async () => {
     target = { project: path.resolve(opt("--project") || store.project || home), home };
   }
 
-  tray = new Tray(trayImage("calm"));
+  nativeTheme.on("updated", () => { updateTray(); push(); });
+  tray = new Tray(trayImage("scan"));
   tray.on("click", togglePopup);
   tray.on("right-click", () => tray.popUpContextMenu());
   updateTray();
@@ -389,16 +397,19 @@ async function shots(dir) {
   };
   process.env.ABR_KEEP_OPEN = "1";
   showPet();
-  await snap(pet, "pet-calm");
+  await sleep(2600); // past the scan light of the first scan
+  await snap(pet, "pet-safe");
   showPopup();
-  await snap(popup, "1-calm");
+  await snap(popup, "1-safe");
   popup.hide();
   demo.bypass(target.project);
   await nextScan();
-  await snap(pet, "pet-attention");
+  await snap(pet, "pet-scan");
+  await sleep(2600);
+  await snap(pet, "pet-high");
   const lead = state.change?.added?.[0];
   showPopup(lead ? diff.findingKey(lead) : null);
-  await snap(popup, "2-alarmed");
+  await snap(popup, "2-high");
   await popup.webContents.executeJavaScript(`document.querySelector('.item.open [data-act="ask"]').click()`);
   await snap(popup, "3-ask");
   await popup.webContents.executeJavaScript(`document.querySelector('[data-act="ask-cancel"].btn').click()`);

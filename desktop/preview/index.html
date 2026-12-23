@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Frog desktop pet preview</title>
-<meta name="claude:search" content="An interactive preview of a desktop pet for agent-blast-radius: a cartoon frog that sits on a mock desktop, bobs and blinks, and puts on a Santa hat and says I need your attention when an AI agent config becomes risky. Drag the frog around, click it for a small panel with the score, what changed and how to fix it, or right-click for its menu. Buttons play the quiet, alert and fixed states.">
+<meta name="claude:search" content="An interactive preview of a desktop pet for agent-blast-radius: a glowing neon-tube frog that sits on a mock desktop, bobs, sweeps a scan light, and fills up from green to amber to red like a water level when an AI agent config becomes risky, saying I need your attention. Drag the frog around, click it for a dark neon panel with the score as a water level, what changed and how to fix it, or right-click for its menu. Buttons play the safe, scanning, warning, high-risk and fixed states, on a dark or light desktop.">
 <style>
-:root{color-scheme:light dark;--wall:#28543a;--ink:#f3f8ef;--soft:#c3d8bf;--bar:rgba(246,250,243,.88);--barink:#26302a}
+:root{color-scheme:dark;--wall:#07110D;--ink:#E3F6EC;--soft:#8DB3A2;--bar:rgba(16,28,23,.86);--barink:#E3F6EC;--tube:#46FFB0}
+body.light-desk{--wall:#EEF3F0;--ink:#0B2A1E;--soft:#4E6B5E;--bar:rgba(250,252,251,.88);--barink:#0B2A1E;--tube:#00A870}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--wall);color:var(--ink);font:16px/1.55 ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
 button{font:inherit;cursor:pointer}
@@ -16,40 +17,43 @@ button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .menubar b{font-weight:700}
 .menubar .gap{flex:1}
 .tray{display:flex;align-items:center;gap:4px;height:26px;padding:0 6px;border:0;border-radius:6px;background:none;color:var(--barink);font-weight:700;font-variant-numeric:tabular-nums}
-.tray:hover{background:rgba(38,48,42,.12)}
+.tray:hover{background:color-mix(in srgb,var(--barink) 14%,transparent)}
+.themebtn{height:26px;padding:0 10px;border:1px solid color-mix(in srgb,var(--barink) 30%,transparent);border-radius:999px;background:none;color:var(--barink);font-size:12.5px}
 .tray img{width:22px;height:22px}
 
-.desk{position:relative;min-height:calc(100vh - 34px);overflow:hidden;background:radial-gradient(1200px 700px at 80% 110%,#3d7a4f 0%,rgba(61,122,79,0) 70%),var(--wall)}
+.desk{position:relative;min-height:calc(100vh - 34px);overflow:hidden;background:linear-gradient(color-mix(in srgb,var(--tube) 6%,transparent) 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,color-mix(in srgb,var(--tube) 6%,transparent) 1px,transparent 1px) 0 0/28px 28px,radial-gradient(1000px 600px at 85% 105%,color-mix(in srgb,var(--tube) 14%,transparent),transparent 70%),var(--wall)}
 .intro{position:relative;z-index:1;max-width:560px;padding:40px 24px 24px 40px}
 .intro h1{margin:0 0 14px;font-size:clamp(32px,4.2vw,46px);line-height:1.08;font-weight:700;letter-spacing:-.4px}
 .intro p{margin:0 0 12px;color:var(--soft)}
 .intro p b{color:var(--ink)}
 .steps{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 12px}
-.steps button{min-height:44px;padding:0 16px;border:1px solid rgba(255,255,255,.3);border-radius:999px;background:transparent;color:var(--ink)}
-.steps button[aria-pressed=true]{background:var(--ink);color:#1f3f2a;border-color:var(--ink);font-weight:700}
-.play{min-height:44px;padding:0 20px;border:0;border-radius:999px;background:#f2c94c;color:#3a2d00;font-weight:700}
+.steps button{min-height:44px;padding:0 16px;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:999px;background:transparent;color:var(--ink)}
+.steps button[aria-pressed=true]{border-color:var(--tube);color:var(--tube);box-shadow:0 0 10px color-mix(in srgb,var(--tube) 40%,transparent),inset 0 0 8px color-mix(in srgb,var(--tube) 25%,transparent);font-weight:700}
+.play{min-height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--tube);color:#052014;font-weight:700;box-shadow:0 0 14px color-mix(in srgb,var(--tube) 50%,transparent)}
+body.light-desk .play{color:#fff}
 .tips{margin:22px 0 0;padding:0;list-style:none;font-size:14px;color:var(--soft)}
 .tips li{padding:3px 0}
 .tips b{color:var(--ink)}
 
 .petframe{position:absolute;z-index:5;width:220px;height:230px;border:0;background:transparent;color-scheme:normal}
-.notif{position:absolute;top:14px;right:14px;z-index:8;display:grid;grid-template-columns:40px 1fr auto;gap:10px;width:360px;max-width:calc(100% - 28px);padding:12px 14px;border:0;border-radius:16px;background:rgba(250,252,249,.97);color:#26302a;text-align:left;box-shadow:0 10px 30px rgba(0,0,0,.28);transform:translateY(-12px);opacity:0;pointer-events:none;transition:transform .35s,opacity .35s}
+.notif{position:absolute;top:14px;right:14px;z-index:8;display:grid;grid-template-columns:40px 1fr auto;gap:10px;width:360px;max-width:calc(100% - 28px);padding:12px 14px;border:0;border-radius:16px;background:rgba(36,40,44,.96);color:#f2f4f3;text-align:left;box-shadow:0 10px 30px rgba(0,0,0,.28);transform:translateY(-12px);opacity:0;pointer-events:none;transition:transform .35s,opacity .35s}
 .notif.show{transform:none;opacity:1;pointer-events:auto}
 .notif img{width:40px;height:40px}
 .notif b{display:block;font-size:14px}
-.notif span{font-size:13px;color:#4c5a51;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.notif small{font-size:12px;color:#7a877e}
+.notif span{font-size:13px;color:#c5ccc8;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.notif small{font-size:12px;color:#98a29d}
+body.light-desk .notif{background:rgba(250,252,249,.97);color:#26302a}body.light-desk .notif span{color:#4c5a51}
 .popwrap{position:absolute;z-index:6;width:380px;max-width:calc(100% - 16px);border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.35);transition:opacity .18s}
 .popwrap.away{opacity:0;pointer-events:none}
-.popwrap iframe{display:block;width:100%;height:600px;border:0;background:#f7fbf4}
-.menu{position:absolute;z-index:9;min-width:250px;margin:0;padding:5px;list-style:none;border-radius:10px;background:rgba(250,252,249,.98);color:#26302a;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.popwrap iframe{display:block;width:100%;height:600px;border:0;background:#07110D}
+.menu{position:absolute;z-index:9;min-width:250px;margin:0;padding:5px;list-style:none;border-radius:10px;background:rgba(30,34,38,.98);color:#eef1ef;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 .menu[hidden]{display:none}
 .menu button{display:block;width:100%;padding:6px 10px;border:0;border-radius:6px;background:none;color:inherit;text-align:left}
-.menu button:hover,.menu button:focus-visible{background:#3f7f48;color:#fff;outline:0}
-.menu hr{border:0;border-top:1px solid #e2ebdd;margin:4px 6px}
+.menu button:hover,.menu button:focus-visible{background:#2f6fd6;color:#fff;outline:0}
+.menu hr{border:0;border-top:1px solid rgba(255,255,255,.12);margin:4px 6px}
 .toast{position:fixed;left:50%;bottom:22px;z-index:30;transform:translateX(-50%);max-width:calc(100% - 32px);padding:10px 16px;border-radius:12px;background:#fff;color:#26302a;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .toast[hidden]{display:none}
-.toast a{color:#3f7f48;font-weight:700}
+.toast a{color:#007a52;font-weight:700}
 
 @media(max-width:760px){.intro{padding:24px 16px 8px}.desk{min-height:1100px}.hide-s{display:none}}
 @media(prefers-reduced-motion:reduce){.notif{transition:none}}
@@ -59,19 +63,21 @@ button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:2px}
 <div class="menubar">
   <b>Finder</b><span class="hide-s">File</span><span class="hide-s">Edit</span><span class="hide-s">View</span>
   <span class="gap"></span>
-  <button class="tray" id="tray" aria-label="Open the frog's panel"><img id="trayImg" src="tray-calm@2x.png" alt=""><span id="trayScore">16</span></button>
+  <button class="themebtn" id="themebtn">Light desktop</button>
+  <button class="tray" id="tray" aria-label="Open the frog's panel"><img id="trayImg" src="mascot/tray-dark-safe-16@2x.png" alt=""><span id="trayScore">16</span></button>
   <span id="clock">Wed 11:32</span>
 </div>
 
 <main class="desk" id="desk">
   <section class="intro">
-    <h1>A frog that sits on your desktop and watches your AI agents</h1>
+    <h1>A neon frog that sits on your desktop and watches your AI agents</h1>
     <p>It reads the config files of Claude Code, Codex, Cursor and nine other agents on your machine, and scans again whenever one changes. Nothing is sent anywhere.</p>
-    <p>When all is well it just bobs and blinks. When an agent can suddenly do something risky without asking, it <b>puts on its Santa hat</b> and says <b>I need your attention</b>. The hat stays on until the problem is fixed.</p>
+    <p>Risk rises in its body <b>like a water level</b>: green and empty when all is well, amber and half full for a warning, red and nearly full for high risk. Then it hops and says <b>I need your attention</b>, and stays that way until the problem is fixed. Its mouth turns into a scan light now and then, and keeps sweeping while it scans.</p>
     <div class="steps" role="group" aria-label="Frog state">
-      <button data-s="calm" aria-pressed="true">All quiet</button>
-      <button data-s="uneasy" aria-pressed="false">Small problem</button>
-      <button data-s="alarmed" aria-pressed="false">Something changed</button>
+      <button data-s="calm" aria-pressed="true">Safe</button>
+      <button data-s="scan" aria-pressed="false">Scanning</button>
+      <button data-s="uneasy" aria-pressed="false">Warning</button>
+      <button data-s="alarmed" aria-pressed="false">High risk</button>
       <button data-s="fixed" aria-pressed="false">Fixed</button>
     </div>
     <button class="play" id="play">Play it: someone turns approvals off</button>
@@ -79,11 +85,12 @@ button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:2px}
       <li><b>Drag</b> the frog anywhere. The app remembers where you put it.</li>
       <li><b>Click</b> it for the panel: score, what changed, where it comes from, how to fix it.</li>
       <li><b>Right-click</b> it for the full report, Ask Claude, or snooze.</li>
+      <li><b>Light desktop</b> in the menu bar shows the light-theme frog and tray icon.</li>
     </ul>
   </section>
 
   <button class="notif" id="notif" aria-live="polite">
-    <img src="frog-hat-256.png" alt="">
+    <img id="nIcon" src="mascot/tray-dark-high-16@2x.png" alt="">
     <div><b id="nTitle"></b><span id="nBody"></span></div>
     <small>now</small>
   </button>
@@ -100,26 +107,27 @@ button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:2px}
   const S = window.ABR_STATES, L = window.ABR_I18N.t(), G = window.ABR_I18N.grade;
   const $ = (id) => document.getElementById(id);
   const desk = $("desk"), petF = $("petframe"), popF = $("popframe"), pop = $("pop"), notif = $("notif"), menu = $("menu"), toast = $("toast");
-  let cur = "calm", snoozed = false, timers = [], drag = null, focus = null, askFocus = null;
+  let cur = "calm", snoozed = false, timers = [], drag = null, focus = null, askFocus = null, light = false, scanning = false;
 
   const mood = (r) => r.summary.score >= 50 ? "alarmed" : (r.summary.score >= 25 || r.findings.some((f) => f.severity === "high")) ? "uneasy" : "calm";
+  const ART = { calm: "safe", uneasy: "warn", alarmed: "high" };
   const key = (f) => [f.id, f.agent, ...(f.evidence || []).map((e) => `${e.file}::${e.key}`)].join("|");
   const SEV = { high: 3, medium: 2, low: 1 };
   const top = () => [...S[cur].result.findings].sort((a, b) => SEV[b.severity] - SEV[a.severity])[0];
 
   function stateFor() {
-    return { ...S[cur], scannedAt: Date.now() - (cur === "calm" ? 12 * 60000 : 0), snoozed, focus, askFocus };
+    return { ...S[cur], status: scanning ? "scanning" : "ok", scannedAt: Date.now() - (cur === "calm" ? 12 * 60000 : 0), snoozed, focus, askFocus, theme: light ? "light" : "dark" };
   }
   function send() {
     const s = stateFor();
     petF.contentWindow?.postMessage({ type: "state", state: s }, "*");
     popF.contentWindow?.postMessage({ type: "state", state: s }, "*");
-    $("trayImg").src = `tray-${mood(s.result)}@2x.png`;
+    $("trayImg").src = `mascot/tray-${light ? "light" : "dark"}-${scanning ? "scan" : ART[mood(s.result)]}-16@2x.png`;
     $("trayScore").textContent = s.result.summary.score;
   }
-  function setState(name) {
-    cur = name; focus = null; askFocus = null;
-    document.querySelectorAll(".steps button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === name));
+  function setState(name, scan = false) {
+    cur = name; focus = null; askFocus = null; scanning = scan;
+    document.querySelectorAll(".steps button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === (scan ? "scan" : name)));
     send();
   }
   function alert(name) {
@@ -127,6 +135,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:2px}
     const st = S[name], lead = S.leads[name], s = st.result.summary.score;
     $("nTitle").textContent = L.notifyTitle(st.change.prevScore, s, L.grade[G(s)]);
     $("nBody").textContent = L.notifyBody(L.titles[lead.id] || lead.title, lead.agent, lead.evidence[0].file);
+    $("nIcon").src = `mascot/tray-dark-${ART[mood(st.result)]}-16@2x.png`;
     notif.dataset.s = name;
     notif.classList.add("show");
     petF.contentWindow?.postMessage({ type: "bubble", text: L.attention }, "*");
@@ -235,6 +244,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:2px}
 
   document.querySelectorAll(".steps button").forEach((b) => b.addEventListener("click", () => {
     clear();
+    if (b.dataset.s === "scan") return setState(cur === "fixed" ? "calm" : cur, true);
     setState(b.dataset.s);
     if (b.dataset.s === "alarmed" || b.dataset.s === "uneasy") alert(b.dataset.s);
   }));
@@ -242,7 +252,14 @@ button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:2px}
     clear();
     setState("calm");
     say("Someone writes defaultMode: bypassPermissions into .claude/settings.json…");
-    timers.push(setTimeout(() => { setState("alarmed"); alert("alarmed"); say("The frog scanned again. Click it, or the notification."); }, 2600));
+    timers.push(setTimeout(() => { setState("calm", true); say("The frog noticed the file change and scans again."); }, 2200));
+    timers.push(setTimeout(() => { setState("alarmed"); alert("alarmed"); say("It found something. Click the frog, or the notification."); }, 4600));
+  });
+  $("themebtn").addEventListener("click", () => {
+    light = !light;
+    document.body.classList.toggle("light-desk", light);
+    $("themebtn").textContent = light ? "Dark desktop" : "Light desktop";
+    send();
   });
   notif.addEventListener("click", () => { notif.classList.remove("show"); setState(notif.dataset.s || "alarmed"); const l = S.leads[cur]; showPop(l ? key(l) : null); });
   $("tray").addEventListener("click", () => (pop.classList.contains("away") ? showPop() : hidePop()));

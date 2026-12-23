@@ -68,7 +68,14 @@ async function main() {
       .replace('<script src="i18n.js">', '<script src="bridge.js"></script>\n<script src="i18n.js">');
     fs.writeFileSync(path.join(OUT, f), html);
   }
-  for (const f of ["frog-512.png", "hat-512.png", "frog-hat-256.png", "tray-calm@2x.png", "tray-uneasy@2x.png", "tray-alarmed@2x.png"]) fs.copyFileSync(path.join(__dirname, "..", "assets", f), path.join(OUT, f));
+  // the frog art and the tray icons the fake menu bar uses
+  const ART = path.join(__dirname, "..", "assets", "mascot");
+  fs.mkdirSync(path.join(OUT, "mascot"), { recursive: true });
+  for (const theme of ["dark", "light"])
+    for (const st of ["safe", "scan", "warn", "high"]) {
+      fs.copyFileSync(path.join(ART, `frog-${theme}-${st}.svg`), path.join(OUT, "mascot", `frog-${theme}-${st}.svg`));
+      fs.copyFileSync(path.join(ART, `tray-${theme}-${st}-16@2x.png`), path.join(OUT, "mascot", `tray-${theme}-${st}-16@2x.png`));
+    }
   console.log("wrote", OUT, { calm: safe.summary.score, uneasy: small.summary.score, alarmed: yolo.summary.score });
 }
 main().catch((e) => { console.error(e); process.exit(1); });

@@ -3,32 +3,25 @@
 // provides a fake window.abr, so this file runs unchanged in both places.
 (function () {
   const { t, grade } = window.ABR_I18N;
-  const { frog } = window.ABR_MASCOT;
+  const { frog, artState } = window.ABR_MASCOT;
   const app = document.getElementById("app");
   const SEV = { high: 3, medium: 2, low: 1 };
   let S = null; // last state from the main process
   let open = new Set(); // expanded findings
   let ask = null; // finding shown in the ask sheet
   let toast = "";
+  let frogEl = null;
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const key = (f) => [f.id, f.agent, ...(f.evidence || []).map((e) => `${e.file}::${e.key}`)].join("|");
   const titleOf = (L, f) => L.titles[f.id] || f.title;
 
-  function mood(r) {
-    if (!r) return "calm";
-    const s = r.summary.score;
-    if (s >= 50) return "alarmed";
-    if (s >= 25 || r.findings.some((f) => f.severity === "high")) return "uneasy";
-    return "calm";
-  }
-
   function render() {
     if (!S) return;
     const L = t(S.lang);
     const r = S.result;
-    const m = S.status === "error" && !r ? "uneasy" : mood(r);
-    document.body.className = `mood-${m}`;
+    const st = S.status === "error" && !r ? "warn" : artState(r, false);
+    document.body.className = `st-${st}`;
     const name = S.project ? S.project.split(/[\\/]/).filter(Boolean).pop() || S.project : "";
 
     let html = "";
@@ -38,18 +31,21 @@
       const g = L.grade[grade(s)];
       const d = S.change && !S.change.first ? S.change.scoreDelta : null;
       const deltaCls = d > 0 ? "up" : d < 0 ? "down" : "";
-      html += `<header class="pond">${frog(m, `${L.scoreLine} ${s}`)}
+      html += `<header class="pond"><div class="frog-slot" data-k="${S.status === "scanning" ? "scan" : st}"></div>
         <div class="score">
           <div class="score-label">${esc(L.scoreLine)}</div>
           <div class="score-num"><b>${s}</b><span>${L.outOf}</span></div>
           <div><span class="score-grade">${esc(g)}</span>${L.sep}<span class="score-delta ${deltaCls}">${esc(d == null ? L.firstScan : L.sinceLast(d))}</span></div>
-        </div></header>`;
+        </div>
+        <div class="tank" aria-hidden="true"><div class="tube"><div class="water" style="width:${s}%"></div>${[25, 50, 75].map((x) => `<i class="tick" style="left:${x}%"></i>`).join("")}</div>
+          <div class="marks"><span>${esc(L.grade.low)}</span><span>${esc(L.grade.moderate)}</span><span>${esc(L.grade.high)}</span><span>${esc(L.grade.critical)}</span></div></div>
+        </header>`;
       html += `<div class="meta"><span class="project" title="${esc(S.project)}">${esc(name)}</span><span>${
         S.status === "scanning" ? esc(L.scanning) : esc(L.scannedAgo(Math.floor((Date.now() - (S.scannedAt || Date.now())) / 60000)))
       }</span></div>`;
       html += `<div class="meta" style="padding-top:2px"><span>${esc(L.reach(r.summary))}</span></div>`;
     } else {
-      html += `<header class="pond">${frog(m, "")}<div class="score"><div class="score-label">${esc(L.scoreLine)}</div><div class="score-num"><b>–</b></div><div>${esc(S.status === "error" ? L.errorScan : L.scanning)}</div></div></header>`;
+      html += `<header class="pond"><div class="frog-slot" data-k="${S.status === "error" ? "warn" : "scan"}"></div><div class="score"><div class="score-label">${esc(L.scoreLine)}</div><div class="score-num"><b>–</b></div><div>${esc(S.status === "error" ? L.errorScan : L.scanning)}</div></div></header>`;
     }
 
     if (S.status === "error") {
@@ -115,6 +111,17 @@
     }
 
     app.innerHTML = html;
+    // keep the same frog element across renders so its animation doesn't restart
+    const slot = app.querySelector(".frog-slot");
+    if (slot) {
+      if (frogEl?.dataset.k !== slot.dataset.k) {
+        const tmp = document.createElement("div");
+        tmp.innerHTML = frog(slot.dataset.k);
+        frogEl = tmp.firstElementChild;
+        frogEl.dataset.k = slot.dataset.k;
+      }
+      slot.replaceWith(frogEl);
+    }
     // scroll to the finding a notification was about, but only if it is out of view
     const fo = app.querySelector(".item.focus"), sc = app.querySelector(".scroll");
     if (fo && sc && fo.offsetTop + 40 > sc.clientHeight) sc.scrollTop = fo.offsetTop - 48;

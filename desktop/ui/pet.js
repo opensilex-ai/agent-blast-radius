@@ -2,34 +2,39 @@
 // Talks to the main process only through window.abr (preload.js), like the popup.
 (function () {
   const { t, grade } = window.ABR_I18N;
-  const { frog } = window.ABR_MASCOT;
+  const { frog, artState } = window.ABR_MASCOT;
   const L = t();
   const pet = document.getElementById("pet");
   const hop = document.getElementById("hop");
   const holder = document.getElementById("frog");
   const bubble = document.getElementById("bubble");
+  const SCAN_MIN = 2400; // show the scan light for at least one full turn
   let S = null;
-  let mood = null;
+  let shown = null; // "state/theme" on screen
+  let scanSince = 0;
+  let scanTimer = null;
   let bubbleTimer = null;
 
-  const moodOf = (r) => {
-    if (!r) return "calm";
-    const s = r.summary.score;
-    if (s >= 50) return "alarmed";
-    if (s >= 25 || r.findings.some((f) => f.severity === "high")) return "uneasy";
-    return "calm";
-  };
-
   function render() {
-    const m = moodOf(S?.result);
-    if (m !== mood) {
-      holder.innerHTML = frog(m, "");
-      mood = m;
+    const scanning = S?.status === "scanning";
+    if (scanning && !scanSince) scanSince = Date.now();
+    let st = artState(S?.result, scanning || (scanSince && Date.now() - scanSince < SCAN_MIN));
+    if (!scanning && scanSince) {
+      const left = SCAN_MIN - (Date.now() - scanSince);
+      if (left > 0) { clearTimeout(scanTimer); scanTimer = setTimeout(render, left); }
+      else scanSince = 0;
     }
-    pet.classList.toggle("attention", m !== "calm" && !S?.snoozed);
+    const theme = S?.theme === "light" ? "light" : "dark";
+    if (`${st}/${theme}` !== shown) {
+      holder.innerHTML = frog(st, theme);
+      shown = `${st}/${theme}`;
+    }
+    document.body.className = `st-${st}${theme === "light" ? " light" : ""}`;
+    const worried = st === "warn" || st === "high";
+    pet.classList.toggle("attention", worried && !S?.snoozed);
     const r = S?.result;
-    pet.title = r ? (m === "calm" ? L.petCalm : L.petTip(r.summary.score, L.grade[grade(r.summary.score)])) : L.scanning;
-    if (m === "calm") hideBubble();
+    pet.title = !r ? L.scanning : st === "safe" ? L.petCalm : L.petTip(r.summary.score, L.grade[grade(r.summary.score)]);
+    if (st === "safe") hideBubble();
   }
 
   function showBubble(text, ms = 12000) {
@@ -43,18 +48,7 @@
     clearTimeout(bubbleTimer);
   }
 
-  // ---- idle life: blink every few seconds, wiggle now and then
-  function blink() {
-    const f = holder.querySelector(".frog");
-    if (!f) return;
-    f.classList.add("blink");
-    setTimeout(() => f.classList.remove("blink"), 140);
-  }
-  (function blinkLoop() {
-    blink();
-    if (Math.random() < 0.25) setTimeout(blink, 260); // a double blink sometimes
-    setTimeout(blinkLoop, 2600 + Math.random() * 3600);
-  })();
+  // ---- idle life: a wiggle now and then (the art blinks its own scan light)
   (function wiggleLoop() {
     if (!pet.classList.contains("attention") && !pet.classList.contains("dragging")) {
       hop.classList.add("wiggle");
@@ -95,7 +89,7 @@
     window.abr.petMenu();
   });
   pet.addEventListener("pointerenter", () => {
-    if (mood !== "calm" && bubble.hidden && !S?.snoozed) showBubble(L.attention, 4000);
+    if (pet.classList.contains("attention") && bubble.hidden) showBubble(L.attention, 4000);
   });
 
   window.abr.onState((s) => { S = s; render(); });
