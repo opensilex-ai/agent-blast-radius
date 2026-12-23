@@ -1,0 +1,5 @@
+node_modules
+# preview/ build output (npm run preview); index.html and popup.html are source
+preview/*
+!preview/index.html
+!preview/popup.html
