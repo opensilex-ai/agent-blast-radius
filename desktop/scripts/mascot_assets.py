@@ -1,10 +1,14 @@
-"""Build the light-theme frogs and the tray icons from the four dark hero SVGs.
+"""Build the app's frogs and tray icons from the four dark hero SVGs.
 
     python3 scripts/mascot_assets.py
 
-The dark heroes in assets/mascot/ are the finished artwork (Silex neon frog) and are not
-edited. This writes, next to them:
-  frog-light-{state}.svg   for light backgrounds: darker tube, faint glow, dark eyes
+assets/mascot/source/ holds the finished artwork (Silex neon frog), unchanged. This writes
+into assets/mascot/:
+  frog-dark-{state}.svg    the artwork plus a little more life: eyes that look around
+                           (and follow the scan light while scanning) and, now and then,
+                           a stretch of the whole body
+  frog-light-{state}.svg   the same for light backgrounds: darker tube, faint glow, dark
+                           eyes, and a neon-tinted body so it doesn't vanish on white
   tray-{dark|light}-{state}-{16|32|64}.png and @2x   menu bar / tray icons
 Tray icons are simplified: outline colour, how full the body is, and the eye shape tell
 the states apart, readable at 16px. Needs Pillow; the app itself needs nothing.
@@ -23,20 +27,90 @@ DARK = {  # tube, glow, core (from the art's colour table)
     "warn": ("#FFC53D", "#FFB020", "#FFF4D6"),
     "high": ("#FF4D5E", "#FF2A3D", "#FFE3E6"),
 }
-LIGHT = {  # tube, body, eyes
-    "safe": ("#00A870", "#EDFFF6", "#0B2A1E"),
-    "scan": ("#00A870", "#EDFFF6", "#0B2A1E"),
-    "warn": ("#C27400", "#FFF6E3", "#0B2A1E"),
-    "high": ("#E0243A", "#FFECEE", "#0B2A1E"),
+LIGHT = {  # tube, body tint (neon, so the body reads on white), eyes
+    "safe": ("#00A870", "#46FFB0", "#0B2A1E"),
+    "scan": ("#00A870", "#46FFB0", "#0B2A1E"),
+    "warn": ("#C27400", "#FFC53D", "#0B2A1E"),
+    "high": ("#E0243A", "#FF4D5E", "#0B2A1E"),
 }
+SRC = DIR / "source"
+
+# Extra motion, added to every frog. Eyes: pupils wander and roll (safe), track the
+# sweep (scan), or the half-closed eyes glance side to side (warn, high). Body: an
+# elastic stretch now and then. All of it stops under prefers-reduced-motion.
+MOTION = """
+.stretch { transform-box: fill-box; transform-origin: 50% 100%; animation: stretch 11s ease-in-out infinite; }
+@keyframes stretch {
+ 0%, 74%, 100% { transform: none; }
+ 77% { transform: scale(0.96, 1.06); }
+ 80.5% { transform: scale(1.045, 0.94); }
+ 84% { transform: scale(0.985, 1.02); }
+ 87% { transform: none; }
+}
+.pupil { animation: look 9s ease-in-out infinite; }
+@keyframes look {
+ 0%, 8% { transform: translate(0, 0); }
+ 12%, 24% { transform: translate(-6px, 4px); }
+ 28%, 40% { transform: translate(2px, 6px); }
+ 44% { transform: translate(-4px, 9px); }
+ 48% { transform: translate(-7px, 4px); }
+ 52% { transform: translate(-3px, -1px); }
+ 56% { transform: translate(2px, 1px); }
+ 60% { transform: translate(-1px, 7px); }
+ 64%, 100% { transform: translate(0, 0); }
+}
+.eyeball { transform-box: fill-box; transform-origin: 50% 50%; animation: glance 9s ease-in-out infinite; }
+@keyframes glance {
+ 0%, 8% { transform: translate(0, 0); }
+ 12%, 24% { transform: translate(-1.6px, 0.6px); }
+ 28%, 40% { transform: translate(1.2px, 1px); }
+ 44%, 60% { transform: translate(-0.8px, 0.8px); }
+ 64%, 100% { transform: translate(0, 0); }
+}
+.lids .eyeball { animation-name: glance-lids; }
+@keyframes glance-lids {
+ 0%, 10% { transform: translateX(0); }
+ 14%, 30% { transform: translateX(-3.5px); }
+ 34%, 50% { transform: translateX(3.5px); }
+ 54%, 100% { transform: translateX(0); }
+}
+.scan .pupil { animation: track 2s linear infinite; }
+@keyframes track {
+ 0% { transform: translate(-6px, 2px); }
+ 25% { transform: translate(-3px, -5px); }
+ 50% { transform: translate(4px, -3px); }
+ 75% { transform: translate(2px, 6px); }
+ 100% { transform: translate(-6px, 2px); }
+}
+@media (prefers-reduced-motion: reduce) { .stretch, .pupil, .eyeball { animation: none; } }
+"""
+
+
+def add_motion(s, state):
+    # pupils (safe, scan) and eyes
+    s = re.sub(r'<circle (cx="(?:63|65|143|145)" cy="58" r="3.4")', r'<circle class="pupil" \1', s)
+    s = re.sub(r'<(ellipse|path) ((?:[a-z-]+="[^"]*" )*?(?:cx="(?:60|140)" cy="64"|d="M(?:49|129) ))', r'<\1 class="eyeball" \2', s)
+    s = s.replace("</style>", MOTION + "</style>", 1)
+    # everything drawn goes in one group that can stretch
+    s = re.sub(r"(</style>)", r'\1<g class="stretch' + (" lids" if state in ("warn", "high") else "") + (" scan" if state == "scan" else "") + '">', s, count=1)
+    s = s.replace("<metadata>", "</g><metadata>", 1) if "<metadata>" in s else s.replace("</svg>", "</g></svg>")
+    return s
+
+
+def dark_svg(state):
+    s = (SRC / f"frog-dark-{state}.svg").read_text(encoding="utf-8")
+    s = re.sub(r"<metadata>.*?</metadata>", "", s, flags=re.S)  # provenance stays with the unchanged source file
+    s = s.replace(' xmlns:c2pa="http://c2pa.org/manifest"', "")
+    s = re.sub(r'aria-label="[^"]*"', f'aria-label="Neon frog, {state}"', s)
+    (DIR / f"frog-dark-{state}.svg").write_text(add_motion(s, state), encoding="utf-8")
 BODY = "M100 54 C118 54 129 24 143 24 C159 24 170 46 170 66 C170 86 160 98 160 112 C160 128 172 138 172 158 C172 180 136 182 100 182 C64 182 28 180 28 158 C28 138 40 128 40 112 C40 98 30 86 30 66 C30 46 41 24 57 24 C71 24 82 54 100 54Z"
 
 
 def light_svg(state):
     tube, glow, core = DARK[state]
     ltube, body, eye = LIGHT[state]
-    s = (DIR / f"frog-dark-{state}.svg").read_text(encoding="utf-8")
-    s = re.sub(r"<metadata>.*?</metadata>", "", s, flags=re.S)  # provenance belongs to the dark original
+    s = (SRC / f"frog-dark-{state}.svg").read_text(encoding="utf-8")
+    s = re.sub(r"<metadata>.*?</metadata>", "", s, flags=re.S)  # provenance stays with the unchanged source file
     s = s.replace(' xmlns:c2pa="http://c2pa.org/manifest"', "")
     s = re.sub(r'aria-label="[^"]*"', f'aria-label="Neon frog, {state}"', s)
 
@@ -52,15 +126,20 @@ def light_svg(state):
     s = re.sub(r'(<ellipse cx="(?:60|140)" cy="64"[^>]*fill=")' + core, r"\g<1>" + eye, s)
     s = re.sub(r'(<path d="M(?:49|129) [^"]*"[^>]*fill=")' + core, r"\g<1>" + eye, s)
     s = s.replace('fill="#07110D" fill-opacity="0.55"', 'fill="#FFFFFF" fill-opacity="0.9"')
-    # body: a solid light fill instead of a tinted glass
-    s = re.sub(r'(<linearGradient id="ffg".*?</linearGradient>)',
-               lambda m: re.sub(r'stop-color="[^"]+" stop-opacity="[0-9.]+"', f'stop-color="{body}" stop-opacity="1"', m.group(1)), s, flags=re.S)
+    # body: a clearly tinted neon glass, stronger at the top, so it reads on white
+    def tint(m):
+        g = m.group(1)
+        g = re.sub(r'(<stop offset="0") stop-color="[^"]+" stop-opacity="[0-9.]+"', rf'\1 stop-color="{body}" stop-opacity="0.42"', g)
+        g = re.sub(r'(<stop offset="1") stop-color="[^"]+" stop-opacity="[0-9.]+"', rf'\1 stop-color="{body}" stop-opacity="0.26"', g)
+        return g
+    s = re.sub(r'(<linearGradient id="ffg".*?</linearGradient>)', tint, s, flags=re.S)
     s = s.replace(f'stroke="{core}" stroke-width="1.2"', 'stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="1.2"')
     s = s.replace('stroke="#07110D"', 'stroke="#FFFFFF"').replace('fill="#07110D"', 'fill="#FFFFFF"')
     s = s.replace('fill-opacity="0.34"', 'fill-opacity="0.22"')
     for c in (core, glow, tube):
         s = s.replace(c, ltube)
-    (DIR / f"frog-light-{state}.svg").write_text(s, encoding="utf-8")
+    s = s.replace(f'stop-color="{ltube}" stop-opacity="0.42"', f'stop-color="{body}" stop-opacity="0.42"').replace(f'stop-color="{ltube}" stop-opacity="0.26"', f'stop-color="{body}" stop-opacity="0.26"')
+    (DIR / f"frog-light-{state}.svg").write_text(add_motion(s, state), encoding="utf-8")
 
 
 def flatten(d, steps=24):
@@ -138,6 +217,7 @@ def tray(theme, state, size):
 
 def main():
     for st in STATES:
+        dark_svg(st)
         light_svg(st)
     for theme in ("dark", "light"):
         for st in STATES:
