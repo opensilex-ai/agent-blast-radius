@@ -1,8 +1,11 @@
-// The frog: the original artwork, with a face drawn on top for each mood.
-// calm is the artwork exactly as drawn; uneasy and alarmed add brows, a mouth and sweat.
+// The frog, in layers over the original artwork:
+//   body  - the artwork with the Santa hat taken off (how it looks when all is well)
+//   hat   - the Santa hat, cut from the same artwork; it goes on when something needs attention
+//   face  - brows, mouth and sweat for uneasy and alarmed
+//   lids  - eyelids for blinking
 (function (root) {
-  const FROG_SRC = root.ABR_FROG_SRC || "../assets/frog-512.png";
-  // coordinates are in a 1600x1600 box laid over the 512px image
+  const BASE = root.ABR_ASSET_BASE || "../assets/";
+  // coordinates are in a 1600x1600 box laid over the 512px images
   const FACES = {
     calm: "",
     uneasy: `
@@ -17,10 +20,19 @@
       <path class="sweat" d="M1452 196 q-34 58 -34 86 a34 34 0 0 0 68 0 q0 -28 -34 -86z"/>
       <path class="sweat" d="M150 300 q-26 44 -26 64 a26 26 0 0 0 52 0 q0 -20 -26 -64z"/>`,
   };
-  function frog(mood, label) {
-    return `<div class="frog frog-${mood}" role="img" aria-label="${label || ""}">
-      <img src="${FROG_SRC}" alt="" draggable="false">
-      <svg viewBox="0 0 1600 1600" aria-hidden="true">${FACES[mood] || ""}</svg>
+  const LIDS = `
+      <g class="lids">
+        <ellipse class="lid lid-l" cx="344" cy="266" rx="84" ry="108"/>
+        <ellipse class="lid lid-r" cx="1228" cy="282" rx="84" ry="108"/>
+        <path class="lash" d="M268 272 Q344 300 420 272"/>
+        <path class="lash" d="M1152 288 Q1228 316 1304 288"/>
+      </g>`;
+  // mood: calm | uneasy | alarmed. The hat shows whenever the frog is not calm.
+  function frog(mood, label, { hat = mood !== "calm" } = {}) {
+    return `<div class="frog frog-${mood}${hat ? " has-hat" : ""}" role="img" aria-label="${label || ""}">
+      <img class="body" src="${BASE}frog-512.png" alt="" draggable="false">
+      <img class="hat" src="${BASE}hat-512.png" alt="" draggable="false">
+      <svg viewBox="0 0 1600 1600" aria-hidden="true">${LIDS}${FACES[mood] || ""}</svg>
     </div>`;
   }
   root.ABR_MASCOT = { frog };

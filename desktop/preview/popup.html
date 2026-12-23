@@ -1,35 +1,14 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>agent-blast-radius popup</title>
+<title>agent-blast-radius</title>
+<link rel="stylesheet" href="mascot.css">
 <link rel="stylesheet" href="popup.css">
 </head>
 <body>
 <main id="app" aria-live="polite"></main>
-<script>
-// Stand-in for preload.js: the parent page plays the main process.
-window.ABR_FROG_SRC = "frog-256.png";
-(function () {
-  let current = null; const subs = [];
-  const post = (m) => parent.postMessage(m, "*");
-  addEventListener("message", (e) => {
-    if (e.data?.type !== "state") return;
-    current = e.data.state; subs.forEach((fn) => fn(current));
-  });
-  window.abr = {
-    getState: () => new Promise((res) => { const tick = () => current ? res(current) : setTimeout(tick, 30); tick(); }),
-    onState: (fn) => subs.push(fn),
-    rescan: () => post({ type: "rescan" }),
-    openReport: () => post({ type: "report" }),
-    openFile: (file) => post({ type: "file", file }),
-    setHeight: (h) => post({ type: "height", h }),
-    askCopy: async (text) => { try { await navigator.clipboard.writeText(text); } catch {} },
-    askOpen: async (text) => { try { await navigator.clipboard.writeText(text); } catch {} post({ type: "ask-open" }); },
-  };
-})();
-</script>
+<script src="bridge.js"></script>
 <script src="i18n.js"></script>
 <script src="mascot.js"></script>
 <script src="popup.js"></script>

@@ -1,94 +1,95 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>小青蛙桌面助手预览</title>
-<meta name="claude:search" content="An interactive preview of a desktop menu-bar assistant for agent-blast-radius. A frog mascot sits in a fake menu bar, a notification slides in when an AI agent config becomes risky, and clicking it opens the small popup with the score, what changed and how to fix it. Buttons switch between calm, uneasy, alarmed and fixed states.">
+<title>Frog desktop pet preview</title>
+<meta name="claude:search" content="An interactive preview of a desktop pet for agent-blast-radius: a cartoon frog that sits on a mock desktop, bobs and blinks, and puts on a Santa hat and says I need your attention when an AI agent config becomes risky. Drag the frog around, click it for a small panel with the score, what changed and how to fix it, or right-click for its menu. Buttons play the quiet, alert and fixed states.">
 <style>
-:root{color-scheme:light dark;--wall:#2d5a3a;--wall2:#24492f;--ink:#f3f8ef;--soft:#c9dcc4;--bar:rgba(246,250,243,.86);--barink:#26302a;--berry:#b13f58}
+:root{color-scheme:light dark;--wall:#28543a;--ink:#f3f8ef;--soft:#c3d8bf;--bar:rgba(246,250,243,.88);--barink:#26302a}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--wall);color:var(--ink);font:16px/1.55 ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;overflow-x:clip;min-height:100vh}
+body{margin:0;background:var(--wall);color:var(--ink);font:16px/1.55 ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
 button{font:inherit;cursor:pointer}
 button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:2px}
 
-.menubar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:18px;height:34px;padding:0 14px;background:var(--bar);color:var(--barink);font-size:13.5px;backdrop-filter:blur(12px)}
-.menubar .app{font-weight:700}
+.menubar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:18px;height:34px;padding:0 14px;background:var(--bar);color:var(--barink);font-size:13.5px;backdrop-filter:blur(12px)}
+.menubar b{font-weight:700}
 .menubar .gap{flex:1}
-.menubar .clock{font-variant-numeric:tabular-nums}
 .tray{display:flex;align-items:center;gap:4px;height:26px;padding:0 6px;border:0;border-radius:6px;background:none;color:var(--barink);font-weight:700;font-variant-numeric:tabular-nums}
-.tray[aria-expanded=true],.tray:hover{background:rgba(38,48,42,.12)}
+.tray:hover{background:rgba(38,48,42,.12)}
 .tray img{width:22px;height:22px}
-.hide-s{display:inline}
 
-.desk{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:40px;max-width:1180px;margin:0 auto;padding:48px 24px 64px}
-.intro h1{margin:0 0 14px;font-size:clamp(32px,4.4vw,48px);line-height:1.08;font-weight:700;letter-spacing:-.5px}
-.intro p{margin:0 0 14px;max-width:34em;color:var(--soft)}
-.steps{display:flex;flex-wrap:wrap;gap:10px;margin:26px 0 12px}
-.steps button{min-height:44px;padding:0 16px;border:1px solid rgba(255,255,255,.28);border-radius:999px;background:transparent;color:var(--ink)}
-.steps button[aria-pressed=true]{background:var(--ink);color:#21402b;border-color:var(--ink);font-weight:700}
+.desk{position:relative;min-height:calc(100vh - 34px);overflow:hidden;background:radial-gradient(1200px 700px at 80% 110%,#3d7a4f 0%,rgba(61,122,79,0) 70%),var(--wall)}
+.intro{position:relative;z-index:1;max-width:560px;padding:40px 24px 24px 40px}
+.intro h1{margin:0 0 14px;font-size:clamp(32px,4.2vw,46px);line-height:1.08;font-weight:700;letter-spacing:-.4px}
+.intro p{margin:0 0 12px;color:var(--soft)}
+.intro p b{color:var(--ink)}
+.steps{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 12px}
+.steps button{min-height:44px;padding:0 16px;border:1px solid rgba(255,255,255,.3);border-radius:999px;background:transparent;color:var(--ink)}
+.steps button[aria-pressed=true]{background:var(--ink);color:#1f3f2a;border-color:var(--ink);font-weight:700}
 .play{min-height:44px;padding:0 20px;border:0;border-radius:999px;background:#f2c94c;color:#3a2d00;font-weight:700}
-.note{font-size:14px;color:var(--soft);margin-top:26px}
-.note b{color:var(--ink)}
-.legend{margin:24px 0 0;padding:0;list-style:none;font-size:14px;color:var(--soft)}
-.legend li{display:flex;align-items:center;gap:10px;padding:4px 0}
-.legend img{width:30px;height:30px}
+.tips{margin:22px 0 0;padding:0;list-style:none;font-size:14px;color:var(--soft)}
+.tips li{padding:3px 0}
+.tips b{color:var(--ink)}
 
-.stage{position:relative;min-height:700px}
-.notif{position:absolute;top:0;right:0;z-index:3;display:grid;grid-template-columns:40px 1fr auto;gap:10px;width:360px;max-width:100%;padding:12px 14px;border:0;border-radius:16px;background:rgba(250,252,249,.97);color:#26302a;text-align:left;box-shadow:0 10px 30px rgba(0,0,0,.28);transform:translateY(-12px);opacity:0;pointer-events:none;transition:transform .35s,opacity .35s}
+.petframe{position:absolute;z-index:5;width:220px;height:230px;border:0;background:transparent;color-scheme:normal}
+.notif{position:absolute;top:14px;right:14px;z-index:8;display:grid;grid-template-columns:40px 1fr auto;gap:10px;width:360px;max-width:calc(100% - 28px);padding:12px 14px;border:0;border-radius:16px;background:rgba(250,252,249,.97);color:#26302a;text-align:left;box-shadow:0 10px 30px rgba(0,0,0,.28);transform:translateY(-12px);opacity:0;pointer-events:none;transition:transform .35s,opacity .35s}
 .notif.show{transform:none;opacity:1;pointer-events:auto}
 .notif img{width:40px;height:40px}
 .notif b{display:block;font-size:14px}
 .notif span{font-size:13px;color:#4c5a51;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .notif small{font-size:12px;color:#7a877e}
-.popwrap{position:absolute;top:0;right:10px;width:380px;max-width:100%;border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.35);transition:opacity .2s,transform .2s,top .3s;transform-origin:top right}
-.notif.show~.popwrap{top:104px}
-.popwrap.away{opacity:0;transform:scale(.97);pointer-events:none}
+.popwrap{position:absolute;z-index:6;width:380px;max-width:calc(100% - 16px);border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.35);transition:opacity .18s}
+.popwrap.away{opacity:0;pointer-events:none}
 .popwrap iframe{display:block;width:100%;height:600px;border:0;background:#f7fbf4}
-.toast{position:fixed;left:50%;bottom:22px;z-index:9;transform:translateX(-50%);max-width:calc(100% - 32px);padding:10px 16px;border-radius:12px;background:#fff;color:#26302a;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.menu{position:absolute;z-index:9;min-width:250px;margin:0;padding:5px;list-style:none;border-radius:10px;background:rgba(250,252,249,.98);color:#26302a;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.menu[hidden]{display:none}
+.menu button{display:block;width:100%;padding:6px 10px;border:0;border-radius:6px;background:none;color:inherit;text-align:left}
+.menu button:hover,.menu button:focus-visible{background:#3f7f48;color:#fff;outline:0}
+.menu hr{border:0;border-top:1px solid #e2ebdd;margin:4px 6px}
+.toast{position:fixed;left:50%;bottom:22px;z-index:30;transform:translateX(-50%);max-width:calc(100% - 32px);padding:10px 16px;border-radius:12px;background:#fff;color:#26302a;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .toast[hidden]{display:none}
 .toast a{color:#3f7f48;font-weight:700}
 
-@media(max-width:900px){.notif.show~.popwrap{top:auto}.desk{grid-template-columns:minmax(0,1fr);gap:28px;padding-top:28px}.stage{min-height:auto;display:grid;gap:12px}.notif,.popwrap{position:relative;right:auto;margin:0 auto}.notif:not(.show){display:none}.hide-s{display:none}}
-@media(prefers-reduced-motion:reduce){.notif,.popwrap{transition:none}}
+@media(max-width:760px){.intro{padding:24px 16px 8px}.desk{min-height:1100px}.hide-s{display:none}}
+@media(prefers-reduced-motion:reduce){.notif{transition:none}}
 </style>
 </head>
 <body>
-<div class="menubar" role="presentation">
-  <span class="app">访达</span><span class="hide-s">文件</span><span class="hide-s">编辑</span><span class="hide-s">显示</span>
+<div class="menubar">
+  <b>Finder</b><span class="hide-s">File</span><span class="hide-s">Edit</span><span class="hide-s">View</span>
   <span class="gap"></span>
-  <button class="tray" id="tray" aria-expanded="true" aria-label="打开小青蛙面板"><img id="trayImg" src="tray-calm@2x.png" alt=""><span id="trayScore">16</span></button>
-  <span class="clock" id="clock">周三 11:32</span>
+  <button class="tray" id="tray" aria-label="Open the frog's panel"><img id="trayImg" src="tray-calm@2x.png" alt=""><span id="trayScore">16</span></button>
+  <span id="clock">Wed 11:32</span>
 </div>
 
-<main class="desk">
+<main class="desk" id="desk">
   <section class="intro">
-    <h1>小青蛙住在菜单栏，配置一变危险它就叫你</h1>
-    <p>它在本地盯着 Claude Code、Codex、Cursor 等 12 种 agent 的配置文件，文件一改就重扫。没事的时候只显示分数，分数明显上升或出现新的高风险问题，才弹一条通知。</p>
-    <p>点通知或点菜单栏的青蛙，打开这个小窗：分数、这次变了什么、每个问题出自哪个配置、怎么修。这个弹窗就是桌面应用里那份真界面，数据是真扫描出来的。</p>
-    <div class="steps" role="group" aria-label="切换状态">
-      <button data-s="calm" aria-pressed="true">平时</button>
-      <button data-s="uneasy" aria-pressed="false">有小问题</button>
-      <button data-s="alarmed" aria-pressed="false">刚出事</button>
-      <button data-s="fixed" aria-pressed="false">改好以后</button>
+    <h1>A frog that sits on your desktop and watches your AI agents</h1>
+    <p>It reads the config files of Claude Code, Codex, Cursor and nine other agents on your machine, and scans again whenever one changes. Nothing is sent anywhere.</p>
+    <p>When all is well it just bobs and blinks. When an agent can suddenly do something risky without asking, it <b>puts on its Santa hat</b> and says <b>I need your attention</b>. The hat stays on until the problem is fixed.</p>
+    <div class="steps" role="group" aria-label="Frog state">
+      <button data-s="calm" aria-pressed="true">All quiet</button>
+      <button data-s="uneasy" aria-pressed="false">Small problem</button>
+      <button data-s="alarmed" aria-pressed="false">Something changed</button>
+      <button data-s="fixed" aria-pressed="false">Fixed</button>
     </div>
-    <button class="play" id="play">演示一次：有人把审批关了</button>
-    <p class="note">弹窗里可以点开问题、点<b>问一问</b>看会发出去的内容、点<b>完整报告</b>看 HTML 报告。默认什么都不联网，只有在“问一问”里点了“复制并打开 Claude”才会把那一条发出去。</p>
-    <ul class="legend">
-      <li><img src="tray-calm@2x.png" alt="">平时：原画，不打扰</li>
-      <li><img src="tray-uneasy@2x.png" alt="">有高风险项或分数到 25：皱眉、冒汗</li>
-      <li><img src="tray-alarmed@2x.png" alt="">分数到 50：吓到张嘴，弹窗变红</li>
+    <button class="play" id="play">Play it: someone turns approvals off</button>
+    <ul class="tips">
+      <li><b>Drag</b> the frog anywhere. The app remembers where you put it.</li>
+      <li><b>Click</b> it for the panel: score, what changed, where it comes from, how to fix it.</li>
+      <li><b>Right-click</b> it for the full report, Ask Claude, or snooze.</li>
     </ul>
   </section>
 
-  <section class="stage" aria-label="桌面">
-    <button class="notif" id="notif" aria-live="polite">
-      <img src="frog-256.png" alt="">
-      <div><b id="nTitle"></b><span id="nBody"></span></div>
-      <small>现在</small>
-    </button>
-    <div class="popwrap" id="pop"><iframe id="frame" src="popup.html" title="小青蛙面板"></iframe></div>
-  </section>
+  <button class="notif" id="notif" aria-live="polite">
+    <img src="frog-hat-256.png" alt="">
+    <div><b id="nTitle"></b><span id="nBody"></span></div>
+    <small>now</small>
+  </button>
+  <iframe class="petframe" id="petframe" src="pet.html" title="The frog" allowtransparency="true"></iframe>
+  <div class="popwrap away" id="pop"><iframe id="popframe" src="popup.html" title="The frog's panel"></iframe></div>
+  <ul class="menu" id="menu" role="menu" hidden></ul>
 </main>
 <div class="toast" id="toast" role="status" hidden></div>
 
@@ -96,69 +97,160 @@ button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:2px}
 <script src="states.js"></script>
 <script>
 {
-  const S = window.ABR_STATES, L = window.ABR_I18N.t("zh"), G = window.ABR_I18N.grade;
+  const S = window.ABR_STATES, L = window.ABR_I18N.t(), G = window.ABR_I18N.grade;
   const $ = (id) => document.getElementById(id);
-  const frame = $("frame"), pop = $("pop"), notif = $("notif"), toast = $("toast");
-  let cur = "calm", timers = [];
+  const desk = $("desk"), petF = $("petframe"), popF = $("popframe"), pop = $("pop"), notif = $("notif"), menu = $("menu"), toast = $("toast");
+  let cur = "calm", snoozed = false, timers = [], drag = null, focus = null, askFocus = null;
 
   const mood = (r) => r.summary.score >= 50 ? "alarmed" : (r.summary.score >= 25 || r.findings.some((f) => f.severity === "high")) ? "uneasy" : "calm";
+  const key = (f) => [f.id, f.agent, ...(f.evidence || []).map((e) => `${e.file}::${e.key}`)].join("|");
+  const SEV = { high: 3, medium: 2, low: 1 };
+  const top = () => [...S[cur].result.findings].sort((a, b) => SEV[b.severity] - SEV[a.severity])[0];
 
-  function send(state) {
-    frame.contentWindow?.postMessage({ type: "state", state: { ...state, scannedAt: Date.now() - 60000 * (state === S.calm ? 12 : 0) } }, "*");
+  function stateFor() {
+    return { ...S[cur], scannedAt: Date.now() - (cur === "calm" ? 12 * 60000 : 0), snoozed, focus, askFocus };
   }
-  function setState(name, { showPop = true } = {}) {
-    cur = name;
-    const st = S[name];
+  function send() {
+    const s = stateFor();
+    petF.contentWindow?.postMessage({ type: "state", state: s }, "*");
+    popF.contentWindow?.postMessage({ type: "state", state: s }, "*");
+    $("trayImg").src = `tray-${mood(s.result)}@2x.png`;
+    $("trayScore").textContent = s.result.summary.score;
+  }
+  function setState(name) {
+    cur = name; focus = null; askFocus = null;
     document.querySelectorAll(".steps button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === name));
-    $("trayImg").src = `tray-${mood(st.result)}@2x.png`;
-    $("trayScore").textContent = st.result.summary.score;
-    send(st);
-    togglePop(showPop);
+    send();
   }
-  function togglePop(show) {
-    pop.classList.toggle("away", !show);
-    $("tray").setAttribute("aria-expanded", show);
-  }
-  function showNotif(name) {
-    const st = S[name], lead = S.leads[name], c = st.change, s = st.result.summary.score;
-    $("nTitle").textContent = L.notifyTitle(c.prevScore, s, L.grade[G(s)]);
+  function alert(name) {
+    if (snoozed) return;
+    const st = S[name], lead = S.leads[name], s = st.result.summary.score;
+    $("nTitle").textContent = L.notifyTitle(st.change.prevScore, s, L.grade[G(s)]);
     $("nBody").textContent = L.notifyBody(L.titles[lead.id] || lead.title, lead.agent, lead.evidence[0].file);
     notif.dataset.s = name;
     notif.classList.add("show");
+    petF.contentWindow?.postMessage({ type: "bubble", text: L.attention }, "*");
+    timers.push(setTimeout(() => notif.classList.remove("show"), 9000));
+  }
+  function clear() { timers.forEach(clearTimeout); timers = []; notif.classList.remove("show"); hidePop(); hideMenu(); }
+
+  // ---- the pet on the mock desktop
+  function placePet(x, y) {
+    const r = desk.getBoundingClientRect();
+    petF.style.left = Math.max(0, Math.min(x, r.width - 220)) + "px";
+    petF.style.top = Math.max(0, Math.min(y, desk.scrollHeight - 230)) + "px";
+    if (!pop.classList.contains("away")) placePop();
+  }
+  function homePet() {
+    const r = desk.getBoundingClientRect(), small = r.width < 760;
+    placePet(small ? r.width / 2 - 110 : r.width - 300, small ? 660 : Math.max(320, Math.min(window.innerHeight - 34, desk.scrollHeight) - 290));
+  }
+
+  // ---- the panel, next to the frog
+  function placePop() {
+    const r = desk.getBoundingClientRect(), pw = Math.min(380, r.width - 16);
+    const px = petF.offsetLeft, py = petF.offsetTop, ph = pop.offsetHeight || 600;
+    let x = px - pw + 10 >= 8 ? px - pw + 10 : px + 210;
+    if (x + pw > r.width - 8) x = r.width - pw - 8;
+    let y = py + 230 - ph;
+    y = Math.max(notif.classList.contains("show") ? 112 : 8, Math.min(y, desk.scrollHeight - ph - 8));
+    pop.style.left = Math.max(8, x) + "px";
+    pop.style.top = y + "px";
+  }
+  function showPop(f = null, ask = false) {
+    focus = f; askFocus = ask ? f : null;
+    send();
+    pop.classList.remove("away");
+    placePop();
+  }
+  function hidePop() { pop.classList.add("away"); }
+
+  // ---- the frog's right-click menu
+  function showMenu() {
+    const t = top();
+    const items = [
+      ["open", L.menu.open], ["report", L.menu.report], ...(t ? [["ask", L.menu.ask]] : []), ["-"],
+      snoozed ? ["unsnooze", L.menu.unsnooze] : ["snooze", L.menu.snooze], ["-"], ["quit", L.menu.quit],
+    ];
+    menu.innerHTML = items.map(([id, label]) => id === "-" ? "<li><hr></li>" : `<li><button role="menuitem" data-m="${id}">${label}</button></li>`).join("");
+    menu.hidden = false;
+    const r = desk.getBoundingClientRect();
+    let x = petF.offsetLeft + 120, y = petF.offsetTop + 60;
+    if (x + 260 > r.width) x = petF.offsetLeft - 200;
+    menu.style.left = Math.max(8, x) + "px"; menu.style.top = y + "px";
+    menu.querySelector("button").focus();
+  }
+  function hideMenu() { menu.hidden = true; }
+  menu.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-m]"); if (!b) return;
+    hideMenu();
+    const t = top();
+    switch (b.dataset.m) {
+      case "open": return showPop(t && mood(S[cur].result) !== "calm" ? key(t) : null);
+      case "report": return report();
+      case "ask": return showPop(key(t), true);
+      case "snooze": snoozed = true; send(); return say("Alerts snoozed for an hour. The hat stays on while the problem is there.");
+      case "unsnooze": snoozed = false; send(); return say("Alerts are back on.");
+      case "quit": return say("In the app, this quits. The frog stays here in the preview.");
+    }
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { hideMenu(); hidePop(); } });
+  document.addEventListener("pointerdown", (e) => {
+    if (!menu.hidden && !menu.contains(e.target)) hideMenu();
+    if (!pop.classList.contains("away") && !pop.contains(e.target) && e.target !== petF && !$("tray").contains(e.target) && !notif.contains(e.target)) hidePop();
+  });
+
+  function report() {
+    say('In the app this opens the full HTML report. Here is the one for "Something changed": <a href="report.html" target="_blank" rel="noopener">open the sample report</a>');
   }
   function say(html) {
     toast.innerHTML = html; toast.hidden = false;
-    clearTimeout(say.t); say.t = setTimeout(() => (toast.hidden = true), 5000);
+    clearTimeout(say.t); say.t = setTimeout(() => (toast.hidden = true), 6000);
   }
-  function clear() { timers.forEach(clearTimeout); timers = []; notif.classList.remove("show"); }
+
+  // ---- messages from the two frames (they play the app's windows)
+  addEventListener("message", (e) => {
+    const m = e.data || {};
+    if (e.source === petF.contentWindow) {
+      if (m.type === "ready") send();
+      if (m.type === "drag-start") { drag = { x: m.x, y: m.y, l: petF.offsetLeft, t: petF.offsetTop }; hideMenu(); }
+      if (m.type === "drag" && drag) placePet(drag.l + m.x - drag.x, drag.t + m.y - drag.y);
+      if (m.type === "drag-end") drag = null;
+      if (m.type === "click") {
+        if (!pop.classList.contains("away")) return hidePop();
+        const t = top();
+        showPop(t && mood(S[cur].result) !== "calm" ? key(t) : null);
+      }
+      if (m.type === "menu") showMenu();
+    }
+    if (e.source === popF.contentWindow) {
+      if (m.type === "ready") send();
+      if (m.type === "height") { popF.style.height = Math.min(Math.max(240, m.h), 640) + "px"; placePop(); }
+      if (m.type === "report") report();
+      if (m.type === "file") say(`In the app this shows ${String(m.file).replace(/[<>&]/g, "")} in Finder or Explorer.`);
+      if (m.type === "rescan") send();
+      if (m.type === "ask-open") say("The preview only copied the text. The app also opens Claude in your browser with it.");
+    }
+  });
 
   document.querySelectorAll(".steps button").forEach((b) => b.addEventListener("click", () => {
     clear();
     setState(b.dataset.s);
-    if (b.dataset.s === "alarmed" || b.dataset.s === "uneasy") showNotif(b.dataset.s);
+    if (b.dataset.s === "alarmed" || b.dataset.s === "uneasy") alert(b.dataset.s);
   }));
-  $("tray").addEventListener("click", () => togglePop(pop.classList.contains("away")));
-  notif.addEventListener("click", () => { notif.classList.remove("show"); setState(notif.dataset.s || "alarmed"); });
   $("play").addEventListener("click", () => {
     clear();
-    setState("calm", { showPop: false });
-    say("有人在 .claude/settings.json 里写了 defaultMode: bypassPermissions…");
-    timers.push(setTimeout(() => { setState("alarmed", { showPop: false }); showNotif("alarmed"); say("青蛙重扫完了，弹了一条通知。点它看看。"); }, 2200));
+    setState("calm");
+    say("Someone writes defaultMode: bypassPermissions into .claude/settings.json…");
+    timers.push(setTimeout(() => { setState("alarmed"); alert("alarmed"); say("The frog scanned again. Click it, or the notification."); }, 2600));
   });
+  notif.addEventListener("click", () => { notif.classList.remove("show"); setState(notif.dataset.s || "alarmed"); const l = S.leads[cur]; showPop(l ? key(l) : null); });
+  $("tray").addEventListener("click", () => (pop.classList.contains("away") ? showPop() : hidePop()));
+  addEventListener("resize", () => placePet(petF.offsetLeft, petF.offsetTop));
 
-  addEventListener("message", (e) => {
-    if (e.source !== frame.contentWindow) return;
-    const m = e.data || {};
-    if (m.type === "height") frame.style.height = Math.min(Math.max(240, m.h), 660) + "px";
-    if (m.type === "report") say('真应用会在浏览器里打开完整 HTML 报告。这是“刚出事”那次的：<a href="report.html" target="_blank" rel="noopener">打开示例报告</a>');
-    if (m.type === "file") say(`真应用会在访达或资源管理器里定位 ${m.file.replace(/[<>&]/g, "")}`);
-    if (m.type === "rescan") send(S[cur]);
-    if (m.type === "ask-open") say("预览里只复制了文字。真应用会同时在浏览器里打开 Claude，把这段话带过去。");
-  });
-  frame.addEventListener("load", () => setState(cur));
-
+  homePet();
   const d = new Date();
-  $("clock").textContent = `周${"日一二三四五六"[d.getDay()]} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+  $("clock").textContent = `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()]} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 </script>
 </body>

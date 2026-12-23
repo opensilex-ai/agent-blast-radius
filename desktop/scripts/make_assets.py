@@ -1,23 +1,25 @@
 """Build the app's frog images from the source artwork (run once; outputs are committed).
 
-    python3 scripts/make_assets.py path/to/Frog_HD.png
+    python3 scripts/remove_hat.py Frog_HD.png /tmp/nohat.png      # also writes /tmp/nohat_mask.png
+    python3 scripts/make_assets.py Frog_HD.png /tmp/nohat.png
 
-Makes the white background transparent (the soft shadow stays), crops to a square,
-and draws the three tray icons. Needs Pillow and numpy; the app itself needs neither.
+Writes the frog without its Santa hat (frog-*.png), the hat as its own layer that lines up
+with it (hat-*.png), the frog with the hat (frog-hat-*.png, for notifications) and the tray
+icons. Needs Pillow and numpy; the app itself needs neither.
 """
 import sys
 from collections import deque
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 OUT = Path(__file__).resolve().parent.parent / "assets"
 CROP = (224, 230, 1824, 1830)  # square around the frog in the 2048px source
 MOOD_DOT = {"calm": None, "uneasy": (224, 164, 58), "alarmed": (196, 70, 96)}
 
 
-def cut_out(im):
+def cut_out(im, shadow=True):
     n = 1024
     small = np.asarray(im.resize((n, n), Image.LANCZOS)).astype(int)
     r, g, b = small[..., 0], small[..., 1], small[..., 2]
@@ -39,7 +41,7 @@ def cut_out(im):
                 q.append((ny, nx))
     inside = np.asarray(Image.fromarray((~out * 255).astype("uint8")).resize(im.size, Image.BILINEAR)).astype(float) / 255
     a = np.asarray(im).astype(float)
-    c2a = (255 - a).max(-1) / 255 * 0.9  # outside: color-to-alpha against white keeps the shadow
+    c2a = (255 - a).max(-1) / 255 * (0.9 if shadow else 0)  # outside: color-to-alpha keeps the shadow
     alpha = np.maximum(inside, c2a)
     with np.errstate(divide="ignore", invalid="ignore"):
         rgb = np.where(alpha[..., None] > 0, (a - 255 * (1 - alpha[..., None])) / alpha[..., None], 0)
@@ -59,21 +61,27 @@ def tray_icon(frog_body, size, mood):
     return icon
 
 
-def main(src):
+def main(src, nohat_src):
     OUT.mkdir(exist_ok=True)
-    im = Image.open(src).convert("RGB")
-    frog = cut_out(im).crop(CROP)
+    orig = Image.open(src).convert("RGB")
+    nohat = Image.open(nohat_src).convert("RGB")
+    mask = Image.open(nohat_src.replace(".png", "_mask.png")).convert("L").filter(ImageFilter.GaussianBlur(1.5))
+    frog = cut_out(nohat, shadow=False).crop(CROP)        # no baked-in shadow: the pet draws its own
+    with_hat = cut_out(orig, shadow=False).crop(CROP)
+    hat = with_hat.copy()
+    ha = np.asarray(hat).copy()
+    ha[..., 3] = (ha[..., 3].astype(float) * np.asarray(mask.crop(CROP)) / 255).astype("uint8")
+    hat = Image.fromarray(ha, "RGBA")
     for s in (512, 256):
         frog.resize((s, s), Image.LANCZOS).save(OUT / f"frog-{s}.png", optimize=True)
-    body = frog.copy()
-    a = np.asarray(body).copy()
-    a[..., 3] = np.where(a[..., 3] > 235, 255, 0)  # body only, no shadow
-    body = Image.fromarray(a, "RGBA").crop((40, 0, 1560, 1520))
+        hat.resize((s, s), Image.LANCZOS).save(OUT / f"hat-{s}.png", optimize=True)
+        with_hat.resize((s, s), Image.LANCZOS).save(OUT / f"frog-hat-{s}.png", optimize=True)
     for mood in MOOD_DOT:
+        body = (frog if mood == "calm" else with_hat).crop((40, 0, 1560, 1520))
         tray_icon(body, 22, mood).save(OUT / f"tray-{mood}.png")
         tray_icon(body, 44, mood).save(OUT / f"tray-{mood}@2x.png")
     print("wrote", sorted(p.name for p in OUT.iterdir()))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2])

@@ -26,7 +26,6 @@
   function render() {
     if (!S) return;
     const L = t(S.lang);
-    document.documentElement.lang = S.lang === "zh" ? "zh-CN" : "en";
     const r = S.result;
     const m = S.status === "error" && !r ? "uneasy" : mood(r);
     document.body.className = `mood-${m}`;
@@ -157,7 +156,9 @@
     // fresh change: open the new high findings so the fix is one glance away
     if (s.change && s.scannedAt !== S?.scannedAt && !s.change.first) for (const f of s.change.added) if (f.severity === "high") open.add(key(f));
     if (s.scannedAt !== S?.scannedAt) toast = "";
+    const askNow = s.askFocus && s.askFocus !== S?.askFocus;
     S = s;
+    if (askNow) ask = findByKey(s.askFocus) || null; // "Ask Claude" from the frog's menu
     render();
   }
 
