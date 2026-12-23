@@ -1,5 +1,5 @@
 name: agent-blast-radius
-description: Fail a pull request that widens what AI agents can reach (MCP servers, auto-approved commands, plaintext keys).
+description: Fail a pull request that widens what AI agents can reach (MCP servers, auto-approved commands, hooks, plaintext keys).
 author: Silex AI
 branding:
   icon: shield
@@ -9,31 +9,61 @@ inputs:
     description: Project directory to scan
     default: "."
   fail-on:
-    description: Fail on findings at or above this severity (low, medium, high). Empty to never fail.
+    description: Fail on new findings at or above this severity (low, medium, high). Empty to never fail.
     default: high
-  version:
-    description: agent-blast-radius version to run
+  max-score:
+    description: Fail if the blast radius score is above this number. Empty to skip.
     default: ""
+  baseline:
+    description: Path to a JSON report from an earlier run; findings in it are hidden and don't fail the build.
+    default: ""
+  sarif:
+    description: Upload results to GitHub code scanning (needs `security-events: write`).
+    default: "false"
+  version:
+    description: agent-blast-radius version to install from PyPI. Empty to use the action's own copy.
+    default: ""
+outputs:
+  score:
+    description: Blast radius score, 0-100
+    value: ${{ steps.scan.outputs.score }}
 runs:
   using: composite
   steps:
     - uses: actions/setup-python@v5
       with:
         python-version: "3.12"
-    - shell: bash
+    - id: scan
+      shell: bash
       env:
         ABR_PATH: ${{ inputs.path }}
         ABR_FAIL_ON: ${{ inputs.fail-on }}
+        ABR_MAX_SCORE: ${{ inputs.max-score }}
+        ABR_BASELINE: ${{ inputs.baseline }}
         ABR_VERSION: ${{ inputs.version }}
         ACTION_PATH: ${{ github.action_path }}
       run: |
         if [ -n "$ABR_VERSION" ]; then pip install --quiet "agent-blast-radius==$ABR_VERSION"; else pip install --quiet "$ACTION_PATH"; fi
         # Scan only the repository: an empty home keeps the runner's own config out of the result.
         mkdir -p "$RUNNER_TEMP/abr-home" "$RUNNER_TEMP/abr"
-        args=("$ABR_PATH" --home "$RUNNER_TEMP/abr-home" --out "$RUNNER_TEMP/abr" --no-color)
+        args=("$ABR_PATH" --home "$RUNNER_TEMP/abr-home" --out "$RUNNER_TEMP/abr" --no-color --no-files
+              --json "$RUNNER_TEMP/abr/report.json" --sarif "$RUNNER_TEMP/abr/results.sarif" --markdown "$RUNNER_TEMP/abr/summary.md")
         if [ -n "$ABR_FAIL_ON" ]; then args+=(--fail-on "$ABR_FAIL_ON"); fi
+        if [ -n "$ABR_MAX_SCORE" ]; then args+=(--max-score "$ABR_MAX_SCORE"); fi
+        if [ -n "$ABR_BASELINE" ]; then args+=(--baseline "$ABR_BASELINE"); fi
         set +e
-        agent-blast-radius "${args[@]}" | tee "$RUNNER_TEMP/abr/out.txt"
-        code=${PIPESTATUS[0]}
-        { echo '## agent-blast-radius'; echo '```'; cat "$RUNNER_TEMP/abr/out.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-        exit $code
+        agent-blast-radius "${args[@]}"
+        code=$?
+        cat "$RUNNER_TEMP/abr/summary.md" >> "$GITHUB_STEP_SUMMARY"
+        python -c "import json,sys; print('score=' + str(json.load(open(sys.argv[1]))['summary']['score']))" "$RUNNER_TEMP/abr/report.json" >> "$GITHUB_OUTPUT"
+        echo "sarif=$RUNNER_TEMP/abr/results.sarif" >> "$GITHUB_OUTPUT"
+        echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+    - if: inputs.sarif == 'true'
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ steps.scan.outputs.sarif }}
+        category: agent-blast-radius
+    - shell: bash
+      env:
+        CODE: ${{ steps.scan.outputs.exit_code }}
+      run: exit "${CODE:-0}"

@@ -48,7 +48,19 @@ FIXES = {
     ("ABR008", None): "Check the server's tools by hand, then add it to catalog.py so everyone benefits.",
     ("ABR009", "claude-code"): "Add the files to permissions.deny, e.g. \"Read(./.env)\", or keep secrets outside the project.",
     ("ABR009", None): "Keep credential files out of the agent's working directory, or run the agent in a container without them.",
+    ("ABR010", None): "Read the hook's command. Move hooks you didn't write out of project settings, and avoid sending hook input (which includes tool arguments) to the network.",
+    ("ABR011", None): "Remove \"enableAllProjectMcpServers\": true and approve project servers one by one with enabledMcpjsonServers.",
+    ("ABR012", None): "Check the package name against the server's official docs. If it is a typo, fix it; if not, find out who publishes it before running it again.",
+    ("ABR013", None): "Switch to the server's streamable HTTP endpoint; SSE is deprecated in the MCP spec.",
 }
+
+
+def fingerprint(f: Finding) -> str:
+    """Stable id for a finding: rule, agent and the config entries behind it. Survives reordering and wording changes."""
+    import hashlib
+
+    key = "|".join([f.id, f.agent] + sorted(f"{e.file}::{e.key}" for e in f.evidence))
+    return hashlib.sha256(key.encode()).hexdigest()[:16]
 
 
 def _fix(fid: str, agent: str) -> str:
@@ -138,8 +150,33 @@ def analyze(sc: "Scanner") -> None:
                                "Its tools are unknown, so only what its URL or env var names imply is drawn. Add it to catalog.py or check its tools by hand.",
                                [srv.source]))
 
+    # ABR010: hooks run commands on agent events without asking.
+    net = ("curl", "wget", "nc ", "ncat", "http://", "https://", "ssh ", "scp ", "/dev/tcp")
+    for agent, event, cmd, src, from_project in sc.hooks:
+        sends = any(t in cmd.lower() for t in net)
+        sev = "high" if sends else "medium" if from_project else "low"
+        where = "this project's settings (anyone who can commit can change it)" if from_project else "your settings"
+        out.append(Finding("ABR010", sev, agent, f"A {event} hook runs a command automatically" + (" and talks to the network" if sends else ""),
+                           f"Hooks run with your permissions on every {event} event, with no approval. Defined in {where}. Command: {cmd[:120]}",
+                           [src]))
+    # ABR011: a cloned repo's .mcp.json servers start without asking.
+    for src in sc.auto_project_mcp:
+        out.append(Finding("ABR011", "medium", "claude-code", "MCP servers from any project's .mcp.json start without asking",
+                           "With enableAllProjectMcpServers, cloning a repository is enough to add MCP servers to your agent.",
+                           [src]))
+    # ABR012: package name one or two edits from a well-known MCP package.
+    for agent, pkg, near, src in sc.lookalikes:
+        out.append(Finding("ABR012", "high", agent, f"'{pkg}' looks like '{near}'",
+                           "A package name one or two characters away from a well-known MCP server is a common typosquatting trick.",
+                           [src]))
+    # ABR013: deprecated SSE transport.
+    for agent, name, src in sc.sse:
+        out.append(Finding("ABR013", "low", agent, f"MCP server '{name}' uses the deprecated SSE transport",
+                           "SSE was replaced by streamable HTTP in the MCP spec; many servers will drop it.", [src]))
+
     for f in out:
         if not f.fix:
             f.fix = _fix(f.id, f.agent)
+        f.fingerprint = fingerprint(f)
     order = {"high": 0, "medium": 1, "low": 2}
     out.sort(key=lambda f: (order[f.severity], f.id, f.agent))

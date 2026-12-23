@@ -62,16 +62,20 @@ def terminal(scan: Scan, color: bool = True) -> str:
             detail = pick[0].detail if len(pick) == 1 else f"{pick[0].detail} (+{len(pick) - 1} more)"
             lines.append(f"  {tag}  {CAPABILITIES[cap]:<40} {c('90', ', '.join(vias) + ' · ' + detail)}")
         lines.append("")
-    if scan.findings:
+    shown = [f for f in scan.findings if not f.suppressed]
+    if shown:
         lines.append(c("1", "Findings"))
         col = {"high": "31", "medium": "33", "low": "90"}
-        for f in scan.findings:
+        for f in shown:
             lines.append(f"  {c(col[f.severity], f.severity.upper()):<6} {f.id} [{f.agent}] {f.title}")
             for ev in f.evidence[:3]:
                 lines.append(c("90", f"         ↳ {ev}"))
             if f.fix and f.severity == "high":
                 lines.append(c("32", f"         fix: {f.fix}"))
         lines.append("")
+    hidden = len(scan.findings) - len(shown)
+    if hidden:
+        lines.append(c("90", f"{hidden} known finding(s) hidden by --baseline."))
     for w in scan.warnings:
         lines.append(c("90", f"note: {w}"))
     return "\n".join(lines)
@@ -92,7 +96,7 @@ def svg(scan: Scan) -> str:
 
     W, top, row = 1300, 150, 34
     n = max(len(vias), len(caps), len(agents) * 2, 6)
-    highs = [f for f in scan.findings if f.severity == "high"][:3]
+    highs = [f for f in scan.findings if f.severity == "high" and not f.suppressed][:3]
     H = top + n * row + 80 + (34 + 26 * len(highs) if highs else 0)
     x_agent, x_via, x_cap = 40, 430, 880
     wa, wv, wc = 220, 230, 290

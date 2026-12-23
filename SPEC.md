@@ -70,6 +70,23 @@ Each grant is drawn as one of:
 | ABR007 | `npx`/`uvx`/`bunx` server without a pinned version |
 | ABR008 | MCP server not in the catalog |
 | ABR009 | Ungated `secrets` edges (credential files that exist) |
+| ABR010 | A Claude Code hook command; high if it contains a network command, medium if defined in project settings, low otherwise |
+| ABR011 | `enableAllProjectMcpServers: true` in any Claude Code settings scope |
+| ABR012 | A launcher (`npx`, `uvx`, `bunx`, `pnpx`, `pipx run`, `uv tool run`, `pnpm dlx`, ...) fetches a package within 1 (short names) or 2 edits of a name in `KNOWN_PACKAGES`, or the same package under a scope within 2 edits |
+| ABR013 | MCP server with `type: sse` or a URL ending in `/sse` |
+
+Each finding has a `fingerprint`: the first 16 hex characters of SHA-256 over the rule ID, the agent and the sorted evidence sources. It does not depend on wording or order, so `--baseline` and SARIF `partialFingerprints` stay stable across versions.
+
+## Claude Code extras
+
+- Settings precedence: user < project < local < org-managed (`/etc/claude-code/managed-settings.json`, `/Library/Application Support/ClaudeCode/managed-settings.json`, `C:/ProgramData/ClaudeCode/managed-settings.json`; read only when `--home` is not given). `permissions.disableBypassPermissionsMode: "disable"` in any scope turns bypass mode off.
+- Slash commands (`.claude/commands/**/*.md`) and skills (`.claude/skills/*/SKILL.md`) in the home and project directories: `allowed-tools` in the front matter pre-approves tools while that command runs. These become unattended edges with the file and `allowed-tools[i]` as their source.
+
+## CI
+
+- `--fail-on SEV` and `--max-score N` set the exit code. `--baseline FILE` (a JSON report) hides findings whose fingerprint is in it; hidden findings don't count for `--fail-on`.
+- `--json`, `--sarif`, `--markdown FILE` write extra reports in the same run.
+- `agent-blast-radius diff OLD.json NEW.json [--format text|markdown|json] [--fail-on SEV]` lists grants and findings added and removed, and the score change.
 
 ## Acceptance (v0.1)
 

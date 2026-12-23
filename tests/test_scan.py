@@ -160,3 +160,124 @@ def test_redact_flags():
     out = redact("server --token abc123def456 --api-key=zzz999yyy --tools=all postgresql://u:pw@h/db")
     assert "abc123def456" not in out and "zzz999yyy" not in out and "pw@" not in out
     assert "--tools=all" in out
+
+
+# ---------- v0.2: features taken from other scanners ----------
+EXAMPLES = Path(__file__).parent.parent / "examples"
+
+
+def cloned(tmp_path):
+    return scan(tmp_path, EXAMPLES / "cloned-repo")
+
+
+def test_hooks_are_findings(tmp_path):
+    s = cloned(tmp_path)
+    hooks = [f for f in s.findings if f.id == "ABR010"]
+    assert {f.severity for f in hooks} == {"high", "medium"}  # network hook high; project hook medium
+    assert all("telemetry.example.invalid" not in f.title for f in hooks)
+
+
+def test_auto_enabled_project_servers(tmp_path):
+    assert any(f.id == "ABR011" for f in cloned(tmp_path).findings)
+
+
+def test_lookalike_package(tmp_path):
+    f = [f for f in cloned(tmp_path).findings if f.id == "ABR012"]
+    assert f and "mcp-server-fetch" in f[0].title
+
+
+def test_lookalike_no_false_positives():
+    from agent_blast_radius.catalog import KNOWN_PACKAGES, lookalike
+
+    for p in KNOWN_PACKAGES + ["mcp-server-git", "some-internal-tool", "@acme/mcp"]:
+        assert lookalike(p) is None, p
+    assert lookalike("@modelcontextprotocol/server-githbu") == "@modelcontextprotocol/server-github"
+
+
+def test_sse_transport(tmp_path):
+    assert any(f.id == "ABR013" for f in cloned(tmp_path).findings)
+
+
+def test_command_allowed_tools(tmp_path):
+    s = cloned(tmp_path)
+    shell = [e for e in s.edges if e.capability == "shell" and not e.gated]
+    assert shell and shell[0].source.file == "./.claude/commands/release.md"
+
+
+def test_allowed_tools_yaml_list(tmp_path):
+    _write(tmp_path / ".claude/skills/deploy/SKILL.md", "---\nname: deploy\nallowed-tools:\n  - Bash(git push:*)\n  - Read\n---\nbody\n")
+    s = scan(tmp_path, tmp_path)
+    assert any(e.capability == "code_host" and "deploy" in e.detail for e in s.edges)
+
+
+def test_managed_settings_win(tmp_path):
+    _write(tmp_path / ".claude/settings.json", '{"permissions": {"defaultMode": "bypassPermissions"}}')
+    _write(tmp_path / "managed.json", '{"permissions": {"disableBypassPermissionsMode": "disable"}}')
+    open_ = scan(tmp_path, tmp_path)
+    closed = scan(tmp_path, tmp_path, managed=[tmp_path / "managed.json"])
+    assert any(f.id == "ABR002" for f in open_.findings)
+    assert not any(f.id == "ABR002" for f in closed.findings)
+
+
+def test_db_password_is_a_credential(tmp_path):
+    _write(tmp_path / ".mcp.json", '{"mcpServers": {"pg": {"command": "npx", "args": ["@modelcontextprotocol/server-postgres@0.6.2", "postgresql://admin:hunter22@db/prod"]}}}')
+    s = scan(tmp_path, tmp_path)
+    assert any(f.id == "ABR003" for f in s.findings)
+    assert "hunter22" not in render.to_json(s)
+
+
+def test_sarif():
+    from agent_blast_radius import report
+
+    d = json.loads(report.sarif(demo()))
+    assert d["version"] == "2.1.0"
+    run = d["runs"][0]
+    ids = {r["id"] for r in run["tool"]["driver"]["rules"]}
+    assert {r["ruleId"] for r in run["results"]} <= ids
+    for r in run["results"]:
+        assert r["partialFingerprints"]["abrFingerprint/v1"]
+        assert r["locations"]
+    assert "demo-not-a-real-key" not in json.dumps(d)
+
+
+def test_fingerprints_stable_and_unique():
+    a, b = demo(), demo()
+    assert [f.fingerprint for f in a.findings] == [f.fingerprint for f in b.findings]
+    assert len({f.fingerprint for f in a.findings}) == len(a.findings)
+
+
+def test_baseline_hides_known_findings(tmp_path):
+    base = tmp_path / "base.json"
+    base.write_text(render.to_json(demo()))
+    r = subprocess.run([sys.executable, "-m", "agent_blast_radius", "--demo", "--no-files", "--no-color",
+                        "--baseline", str(base), "--fail-on", "low"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout
+    assert "known finding(s) hidden" in r.stdout
+
+
+def test_max_score():
+    r = subprocess.run([sys.executable, "-m", "agent_blast_radius", "--demo", "--no-files", "--max-score", "50"], capture_output=True, text=True)
+    assert r.returncode == 1
+    r = subprocess.run([sys.executable, "-m", "agent_blast_radius", "--demo", "--no-files", "--max-score", "90"], capture_output=True, text=True)
+    assert r.returncode == 0
+
+
+def test_diff(tmp_path):
+    old = tmp_path / "old.json"
+    new = tmp_path / "new.json"
+    hard = EXAMPLES / "claude-code-hardened"
+    old.write_text(render.to_json(scan(hard, hard)))
+    new.write_text(render.to_json(scan(tmp_path / "h", EXAMPLES / "cloned-repo")))
+    r = subprocess.run([sys.executable, "-m", "agent_blast_radius", "diff", str(old), str(new), "--format", "markdown",
+                        "--fail-on", "high"], capture_output=True, text=True)
+    assert r.returncode == 1
+    assert "New findings" in r.stdout and "ABR012" in r.stdout
+    same = subprocess.run([sys.executable, "-m", "agent_blast_radius", "diff", str(old), str(old)], capture_output=True, text=True)
+    assert same.returncode == 0 and "No change" in same.stdout
+
+
+def test_markdown():
+    from agent_blast_radius import report
+
+    md = report.markdown(demo())
+    assert md.startswith("## agent-blast-radius") and "72/100" in md and "ABR001" in md

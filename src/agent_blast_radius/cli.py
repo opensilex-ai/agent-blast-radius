@@ -1,38 +1,53 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from importlib import resources
 from pathlib import Path
 
-from . import __version__, render
-from .scan import scan
+from . import __version__, render, report
+from .scan import MANAGED_CLAUDE, scan
 
 ORDER = {"low": 0, "medium": 1, "high": 2}
+FORMATS = {
+    "json": render.to_json, "svg": render.svg, "html": render.html_report, "mermaid": render.mermaid,
+    "badge": render.badge, "sarif": report.sarif, "markdown": report.markdown,
+}
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(
-        prog="agent-blast-radius",
-        description="See what your AI coding agents can reach. Reads local config files only; runs nothing, sends nothing.",
-    )
-    p.add_argument("project", nargs="?", default=".", help="project directory to scan (default: current directory)")
-    p.add_argument("--home", default=None, help="home directory to read agent configs from (default: ~)")
-    p.add_argument("--demo", action="store_true", help="scan the bundled example setup instead of your machine")
-    p.add_argument("--format", choices=["text", "json", "svg", "html", "mermaid", "badge"], default="text", help="what to print to stdout")
-    p.add_argument("--out", default=".", help="directory for blast-radius.svg and blast-radius.html (default: .)")
-    p.add_argument("--no-files", action="store_true", help="don't write the SVG and HTML files")
-    p.add_argument("--share", action="store_true", help="hide project paths and custom server names so the output is safe to post")
-    p.add_argument("--badge", action="store_true", help="also write blast-radius-badge.svg for your README")
-    p.add_argument("--fail-on", choices=["low", "medium", "high"], help="exit 1 if any finding is at or above this severity (for CI)")
-    p.add_argument("--no-color", action="store_true")
-    p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    a = p.parse_args(argv)
+    argv = sys.argv[1:] if argv is None else argv
     try:  # never crash on a console that can't print the arrows
         sys.stdout.reconfigure(errors="replace")
     except (AttributeError, ValueError):
         pass
+    if argv[:1] == ["diff"]:
+        return diff_main(argv[1:])
+
+    p = argparse.ArgumentParser(
+        prog="agent-blast-radius",
+        description="See what your AI coding agents can reach. Reads local config files only; runs nothing, sends nothing. "
+                    "Also: `agent-blast-radius diff OLD.json NEW.json`.",
+    )
+    p.add_argument("project", nargs="?", default=".", help="project directory to scan (default: current directory)")
+    p.add_argument("--home", default=None, help="home directory to read agent configs from (default: ~)")
+    p.add_argument("--demo", action="store_true", help="scan the bundled example setup instead of your machine")
+    p.add_argument("--format", choices=["text", *FORMATS], default="text", help="what to print to stdout")
+    p.add_argument("--out", default=".", help="directory for blast-radius.svg and blast-radius.html (default: .)")
+    p.add_argument("--no-files", action="store_true", help="don't write the SVG and HTML files")
+    p.add_argument("--share", action="store_true", help="hide project paths and custom server names so the output is safe to post")
+    p.add_argument("--badge", action="store_true", help="also write blast-radius-badge.svg for your README")
+    p.add_argument("--json", dest="json_out", metavar="FILE", help="also write the JSON report to FILE")
+    p.add_argument("--sarif", dest="sarif_out", metavar="FILE", help="also write SARIF 2.1.0 to FILE (GitHub code scanning)")
+    p.add_argument("--markdown", dest="md_out", metavar="FILE", help="also write a Markdown summary to FILE (PR comments)")
+    p.add_argument("--baseline", metavar="FILE", help="a JSON report from an earlier run: findings already in it are hidden and don't fail the build")
+    p.add_argument("--fail-on", choices=["low", "medium", "high"], help="exit 1 if any new finding is at or above this severity (for CI)")
+    p.add_argument("--max-score", type=int, metavar="N", help="exit 1 if the blast radius score is above N (for CI)")
+    p.add_argument("--no-color", action="store_true")
+    p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    a = p.parse_args(argv)
 
     if a.demo:
         with resources.as_file(resources.files("agent_blast_radius") / "demo") as demo:
@@ -40,7 +55,9 @@ def main(argv: list[str] | None = None) -> int:
             result.root = "demo"
             return _emit(result, a, demo=True)
     home = Path(a.home).expanduser() if a.home else Path.home()
-    return _emit(scan(home, Path(a.project).resolve()), a)
+    # Org-managed Claude Code settings apply to the real machine only, not to a --home you point at.
+    managed = [] if a.home else MANAGED_CLAUDE
+    return _emit(scan(home, Path(a.project).resolve(), managed), a)
 
 
 def _emit(result, a, demo: bool = False) -> int:
@@ -48,11 +65,19 @@ def _emit(result, a, demo: bool = False) -> int:
         from .share import anonymize
 
         result = anonymize(result)
+    if a.baseline:
+        known = {f.get("fingerprint") for f in json.loads(Path(a.baseline).read_text(encoding="utf-8")).get("findings", [])}
+        for f in result.findings:
+            f.suppressed = f.fingerprint in known
     if a.format == "text":
         color = not a.no_color and sys.stdout.isatty() and "NO_COLOR" not in os.environ
         print(render.terminal(result, color=color))
     else:
-        print({"json": render.to_json, "svg": render.svg, "html": render.html_report, "mermaid": render.mermaid, "badge": render.badge}[a.format](result))
+        print(FORMATS[a.format](result))
+    for path, fn in ((a.json_out, render.to_json), (a.sarif_out, report.sarif), (a.md_out, report.markdown)):
+        if path:
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+            Path(path).write_text(fn(result), encoding="utf-8")
     if not a.no_files and a.format == "text" and result.agents:
         out = Path(a.out)
         out.mkdir(parents=True, exist_ok=True)
@@ -63,6 +88,31 @@ def _emit(result, a, demo: bool = False) -> int:
         print(f"Wrote {out / 'blast-radius.svg'} and {out / 'blast-radius.html'}" + (" (demo data)" if demo else ""))
         if not a.share:
             print("Posting it? Add --share to hide project paths and custom server names.")
-    if a.fail_on and any(ORDER[f.severity] >= ORDER[a.fail_on] for f in result.findings):
+    code = 0
+    active = [f for f in result.findings if not f.suppressed]
+    if a.fail_on and any(ORDER[f.severity] >= ORDER[a.fail_on] for f in active):
+        code = 1
+    if a.max_score is not None and result.score() > a.max_score:
+        print(f"Blast radius score {result.score()} is above --max-score {a.max_score}", file=sys.stderr)
+        code = 1
+    return code
+
+
+def diff_main(argv: list[str]) -> int:
+    p = argparse.ArgumentParser(prog="agent-blast-radius diff",
+                                description="Compare two JSON reports (from --format json or --json FILE): what reach was added or removed.")
+    p.add_argument("old")
+    p.add_argument("new")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p.add_argument("--fail-on", choices=["low", "medium", "high"], help="exit 1 if a new finding is at or above this severity")
+    a = p.parse_args(argv)
+    old = json.loads(Path(a.old).read_text(encoding="utf-8"))
+    new = json.loads(Path(a.new).read_text(encoding="utf-8"))
+    d = report.diff(old, new)
+    if a.format == "json":
+        print(json.dumps(d, indent=2))
+    else:
+        print(report.diff_text(d, md=a.format == "markdown"))
+    if a.fail_on and any(ORDER[f["severity"]] >= ORDER[a.fail_on] for f in d["findings_new"]):
         return 1
     return 0

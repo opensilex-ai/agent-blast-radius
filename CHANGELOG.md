@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0
+
+Features picked from other agent and MCP scanners (see the PR for the comparison).
+
+- SARIF 2.1.0 output (`--format sarif`, `--sarif FILE`) for GitHub code scanning, with stable fingerprints.
+- Markdown output (`--format markdown`, `--markdown FILE`) for PR comments and job summaries.
+- `--baseline FILE`: hide findings that were already there; only new ones fail the build.
+- `agent-blast-radius diff OLD.json NEW.json`: grants and findings added or removed, and the score change.
+- `--max-score N` gate.
+- Claude Code: hooks (ABR010), `enableAllProjectMcpServers` (ABR011), `allowed-tools` in slash commands and skills, org-managed settings, `disableBypassPermissionsMode`.
+- Look-alike MCP package names (ABR012) and the deprecated SSE transport (ABR013).
+- More credential patterns: Anthropic, Google, GitLab, npm and Hugging Face tokens, and passwords in connection strings.
+- GitHub Action: SARIF upload, baseline, max-score, Markdown job summary and a `score` output.
+
 ## 0.1.0
 
 First release.

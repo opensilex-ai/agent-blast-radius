@@ -67,7 +67,10 @@
           "agent": {"type": "string"},
           "title": {"type": "string"},
           "why": {"type": "string"},
-          "evidence": {"type": "array", "items": {"$ref": "#/$defs/source"}}
+          "evidence": {"type": "array", "items": {"$ref": "#/$defs/source"}},
+          "fix": {"type": "string"},
+          "fingerprint": {"type": "string", "description": "Stable id: rule, agent and evidence"},
+          "suppressed": {"type": "boolean", "description": "true if hidden by --baseline"}
         }
       }
     },

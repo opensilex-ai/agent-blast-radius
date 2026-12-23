@@ -45,6 +45,12 @@ _TOKENISH = [
     re.compile(r"\b(sk_(live|test)_[A-Za-z0-9]{10,})"),
     re.compile(r"\b(sk-[A-Za-z0-9_-]{20,})"),
     re.compile(r"\b(AKIA[0-9A-Z]{16})"),
+    re.compile(r"\b(sk-ant-[A-Za-z0-9_-]{20,})"),
+    re.compile(r"\b(AIza[0-9A-Za-z_-]{30,})"),
+    re.compile(r"\b(glpat-[A-Za-z0-9_-]{20,})"),
+    re.compile(r"\b(npm_[A-Za-z0-9]{30,})"),
+    re.compile(r"\b(hf_[A-Za-z0-9]{30,})"),
+    re.compile(r"(?<=://)([^/:@\s]+:[^/@\s]{3,})(?=@)"),  # user:password@ in a connection string
     re.compile(r"(?i)((?:token|key|secret|password|passwd)=)[^&\s]+"),
 ]
 
