@@ -601,6 +601,126 @@ def wheel(result, label: str, name: str) -> str:
     return "\n".join(o) + "\n"
 
 
+# ---------------------------------------------------------------- the terminal
+ANSI = {"31": RED, "33": AMBER, "32": GREEN, "90": MUTED}
+
+
+def cli_lines(home, project) -> list[list[tuple[str, str, bool]]]:
+    """What `agent-blast-radius --demo` prints, with its colours, as (text, colour, bold) runs per line."""
+    import contextlib
+    import io
+    import os
+    import tempfile
+
+    from agent_blast_radius import cli, render
+
+    result = scan(home, project)
+    coloured = render.terminal(result, color=True)
+    with tempfile.TemporaryDirectory() as tmp:  # the lines the CLI adds after the report
+        buf = io.StringIO()
+        old = os.getcwd()
+        os.chdir(tmp)
+        try:
+            with contextlib.redirect_stdout(buf):
+                cli.main(["--demo"])
+        finally:
+            os.chdir(old)
+    plain = buf.getvalue().rstrip("\n").split("\n")
+    tail = plain[len(render.terminal(result, color=False).split("\n")):]
+    lines = []
+    for raw in coloured.split("\n") + tail:
+        runs, pos = [], 0
+        for m in re.finditer(r"\033\[([0-9;]+)m(.*?)\033\[0m", raw):
+            if m.start() > pos:
+                runs.append((raw[pos:m.start()], INK, False))
+            codes = m.group(1).split(";")
+            runs.append((m.group(2), next((ANSI[c] for c in codes if c in ANSI), INK), "1" in codes))
+            pos = m.end()
+        if pos < len(raw):
+            runs.append((raw[pos:], INK, False))
+        lines.append(runs)
+    return lines
+
+
+def terminal(home, project, label: str, command: str = "agent-blast-radius --demo") -> str:
+    cols, rows, lh, fs = 124, 24, 19, 13
+    mono = "'JetBrains Mono','SFMono-Regular',Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace"
+    cw = fs * 0.6
+    pad, bar = 24, 38
+    W = int(pad * 2 + cols * cw) + 8
+    H = bar + pad + rows * lh + pad
+    # hard-wrap like a real terminal
+    wrapped = []
+    for runs in cli_lines(home, project):
+        line, n = [], 0
+        for text, col, bold in runs:
+            while text:
+                take = text[: cols - n]
+                line.append((take, col, bold))
+                n += len(take)
+                text = text[len(take):]
+                if n >= cols:
+                    wrapped.append(line)
+                    line, n = [], 0
+        wrapped.append(line)
+    total = len(wrapped) + 1  # +1: the prompt line
+    P = 16.0
+    tl = Timeline(P)
+    T_TYPE, T_OUT = .6, 2.2
+    per = .035  # seconds per printed line
+    T_END = T_OUT + per * len(wrapped)
+    T_UP0, T_UP1 = T_END + 2.2, T_END + 4.4
+
+    def shift(i):  # scroll so that line i is the last visible row
+        return max(0, i + 1 - rows) * lh
+
+    bottom = shift(total - 1)
+    frames = [(0, {"transform": "translateY(0)"}), (T_OUT, {"transform": "translateY(0)"})]
+    for i in range(rows, total):
+        frames.append((T_OUT + per * (i - 1), {"transform": f"translateY(-{shift(i)}px)"}))
+    frames += [(T_UP0, {"transform": f"translateY(-{bottom}px)"}), (T_UP1, {"transform": "translateY(0)"}),
+               (P, {"transform": "translateY(0)"})]
+    scroll = tl.anim(frames, ease="ease-in-out")
+
+    o = svg_open(W, H, label)
+    style_at = len(o)
+    o += paper(W, H, f"t{total}", [(W - 160, W - 20, 8, 30)])
+    o.append(f'<rect x="0" y="0" width="{W}" height="{bar}" rx="20" fill="#0B1914"/><rect x="0" y="{bar - 20}" width="{W}" height="20" fill="#0B1914"/>'
+             f'<line x1="0" x2="{W}" y1="{bar}" y2="{bar}" stroke="{HAIR}"/>')
+    for k, c in enumerate((RED, AMBER, GREEN)):
+        o.append(f'<circle cx="{24 + 20 * k}" cy="{bar / 2}" r="6" fill="{c}" fill-opacity=".75"/>')
+    o.append(f'<text x="{W / 2}" y="{bar / 2 + 4.5}" font-size="13" fill="{MUTED}" text-anchor="middle">~/work/acme-api</text>')
+    y0 = bar + pad + fs
+    o.append(f'<defs><clipPath id="screen"><rect x="0" y="{bar + 8}" width="{W}" height="{H - bar - 16}"/></clipPath></defs>')
+    tx0 = pad + 2 * cw
+    span = len(command) * cw
+    body = [f'<text x="{pad}" y="{y0}" font-size="{fs}" font-family="{mono}" fill="{GREEN}" font-weight="700">$</text>',
+            f'<text x="{tx0:.1f}" y="{y0}" font-size="{fs}" font-family="{mono}" fill="{INK}">{E(command)}</text>']
+    # typing: a cover in the terminal's colour slides off the command, with the cursor at its edge
+    typing = tl.anim([(0, {"transform": "translateX(0)"}), (T_TYPE, {"transform": "translateX(0)"}),
+                      (T_TYPE + 1.2, {"transform": f"translateX({span:.1f}px)"}), (P, {"transform": f"translateX({span:.1f}px)"})],
+                     ease=f"steps({len(command)},end)")
+    blink = tl.anim([(0, {"opacity": 1}), (T_OUT - .1, {"opacity": 1}), (T_OUT, {"opacity": 0}), (P, {"opacity": 0})])
+    gone = tl.anim([(0, {"opacity": 1}), (T_TYPE + 1.25, {"opacity": 1}), (T_TYPE + 1.3, {"opacity": 0}), (P, {"opacity": 0})], ease="linear")
+    body.append(f'<g transform="translate({span:.1f},0)" {typing}><g opacity="0" {gone}><rect x="{tx0:.1f}" y="{y0 - fs - 2}" '
+                f'width="{span + cw:.1f}" height="{lh + 2}" fill="{BG}"/><rect x="{tx0:.1f}" y="{y0 - fs - 2}" width="{span + cw:.1f}" '
+                f'height="{lh + 2}" fill="url(#grid)"/></g><rect x="{tx0:.1f}" y="{y0 - fs + 2}" width="{cw:.1f}" height="{fs + 3}" '
+                f'fill="{GREEN}" opacity="0" {blink}/></g>')
+    for i, line in enumerate(wrapped, start=1):
+        if not line:
+            continue
+        t = T_OUT + per * (i - 1)
+        spans = "".join(f'<tspan fill="{c}"{" font-weight=" + chr(34) + "700" + chr(34) if b else ""}>{E(tx)}</tspan>'
+                        for tx, c, b in line)
+        o_style = tl.anim([(0, {"opacity": 0}), (t, {"opacity": 0}), (t + .01, {"opacity": 1}), (P - .4, {"opacity": 1}),
+                           (P, {"opacity": 0})], ease="linear")
+        body.append(f'<text x="{pad}" y="{y0 + i * lh}" font-size="{fs}" font-family="{mono}" xml:space="preserve" {o_style}>{spans}</text>')
+    o.append(f'<g clip-path="url(#screen)" font-family="{mono}"><g {scroll}>' + "".join(body) + "</g></g>")
+    o.insert(style_at, f"<style>{BASE_CSS}{tl.css()}</style>")
+    o.append("</svg>")
+    return "\n".join(o) + "\n"
+
+
 # ---------------------------------------------------------------- jobs
 def jobs():
     demo = ROOT / "src" / "agent_blast_radius" / "demo"
@@ -610,6 +730,8 @@ def jobs():
         ("blast-radius-story.svg", lambda r: story(r, "agent-blast-radius on the demo setup, step by step: three agents, "
                                                    "their MCP servers and built-in tools, the kinds of access they reach, "
                                                    "which need no approval, one prompt-injection path, and the score"), demo_args),
+        ("terminal-demo.svg", lambda h, p: terminal(h, p, "agent-blast-radius --demo running in a terminal: "
+                                                            "the score, every kind of access per agent, and the findings"), demo_args),
         ("graph-demo.svg", lambda r: graph(r, "agent-blast-radius graph of the demo setup"), demo_args),
         ("wheel-yolo.svg", lambda r: wheel(r, "Blast radius wheel for examples/yolo", "yolo"), (ex / "yolo",) * 2),
         ("wheel-claude-code-hardened.svg", lambda r: wheel(r, "Blast radius wheel for examples/claude-code-hardened", "hardened"),
@@ -618,7 +740,9 @@ def jobs():
 
 
 def render_job(job) -> str:
-    _name, fn, (home, project) = job
+    name, fn, (home, project) = job
+    if name.startswith("terminal"):
+        return fn(home, project)
     return fn(scan(home, project))
 
 

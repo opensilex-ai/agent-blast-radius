@@ -38,6 +38,10 @@ uvx agent-blast-radius            # your machine: ~ and the current project
 pipx run agent-blast-radius       # if you use pipx instead of uv
 ```
 
+<img src="docs/art/terminal-demo.svg" width="900" alt="agent-blast-radius --demo running in a terminal: the score, every kind of access per agent, and the findings">
+
+<details><summary>The same output as text</summary>
+
 ```
 Blast radius score: 72/100 (high)
 11 of 12 kinds of access reachable, 9 without asking you.  (3 agents, 9 MCP servers, 33 grants)
@@ -61,6 +65,8 @@ Findings
   ...
 Wrote ./blast-radius.svg and ./blast-radius.html
 ```
+
+</details>
 
 You get `blast-radius.svg` (the picture) and `blast-radius.html` (the picture, every finding with its fix, and every grant with its source).
 
