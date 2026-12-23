@@ -27,5 +27,7 @@ window.ABR_ASSET_BASE = "";
     petClick: () => post("click"),
     petMenu: () => post("menu"),
   };
-  post("ready");
+  // The parent may still be loading its own scripts when this frame is ready, so keep
+  // saying so until the first state arrives.
+  (function hello() { if (!current) { post("ready"); setTimeout(hello, 250); } })();
 })();

@@ -248,6 +248,9 @@ button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:2px}
   $("tray").addEventListener("click", () => (pop.classList.contains("away") ? showPop() : hidePop()));
   addEventListener("resize", () => placePet(petF.offsetLeft, petF.offsetTop));
 
+  petF.addEventListener("load", send);
+  popF.addEventListener("load", send);
+  send();
   homePet();
   const d = new Date();
   $("clock").textContent = `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()]} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;

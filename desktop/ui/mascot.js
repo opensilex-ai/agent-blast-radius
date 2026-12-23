@@ -4,7 +4,7 @@
 //   face  - brows, mouth and sweat for uneasy and alarmed
 //   lids  - eyelids for blinking
 (function (root) {
-  const BASE = root.ABR_ASSET_BASE || "../assets/";
+  const BASE = root.ABR_ASSET_BASE ?? "../assets/";
   // coordinates are in a 1600x1600 box laid over the 512px images
   const FACES = {
     calm: "",
