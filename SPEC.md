@@ -90,7 +90,7 @@ Each finding has a `fingerprint`: the first 16 hex characters of SHA-256 over th
 
 ## Acceptance (v0.1)
 
-1. `uvx agent-blast-radius --demo` prints the same summary on every machine: score 72, 3 agents, 9 MCP servers, 11 kinds of access reachable, 9 without approval, 33 grants.
+1. `uvx silex-blast-radius --demo` prints the same summary on every machine: score 72, 3 agents, 9 MCP servers, 11 kinds of access reachable, 9 without approval, 33 grants.
 2. Every edge has a non-empty source file and key; tests fail otherwise.
 3. No credential value from the demo appears in any output format; tests check all five.
 4. An empty home directory produces no agents, no edges and no findings, and does not crash.

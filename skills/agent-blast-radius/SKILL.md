@@ -6,10 +6,10 @@ description: Show what this agent and the user's other AI agents can reach on th
 Run:
 
 ```bash
-uvx agent-blast-radius --format json --no-files
+uvx silex-blast-radius --format json --no-files
 ```
 
-If `uvx` is missing, use `pipx run agent-blast-radius --format json --no-files`.
+If `uvx` is missing, use `pipx run silex-blast-radius --format json --no-files`.
 
 Then tell the user, in plain words:
 
@@ -18,4 +18,4 @@ Then tell the user, in plain words:
 3. The smallest config change that removes each high finding. Suggest it; do not edit their config unless they ask.
 
 The scan reads local config files only. It never prints credential values; do not try to read them yourself.
-If they want the picture, run `uvx agent-blast-radius` and point them to `blast-radius.svg`.
+If they want the picture, run `uvx silex-blast-radius` and point them to `blast-radius.svg`.

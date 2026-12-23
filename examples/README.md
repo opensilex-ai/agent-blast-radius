@@ -3,7 +3,7 @@
 Each folder is a fake home directory and project. Scan one with:
 
 ```bash
-agent-blast-radius --home examples/<name> examples/<name>
+silex-blast-radius --home examples/<name> examples/<name>
 ```
 
 | Folder | Score | What it shows |

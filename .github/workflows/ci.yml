@@ -16,7 +16,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install -e . pytest
       - run: pytest -q
-      - run: agent-blast-radius --demo --no-files
+      - run: silex-blast-radius --demo --no-files
   action:
     runs-on: ubuntu-latest
     steps:

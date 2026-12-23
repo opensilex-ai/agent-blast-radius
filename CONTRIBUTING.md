@@ -38,5 +38,5 @@ git clone https://github.com/opensilex-ai/agent-blast-radius
 cd agent-blast-radius
 uv venv && uv pip install -e . pytest
 pytest -q
-agent-blast-radius --demo
+silex-blast-radius --demo
 ```
