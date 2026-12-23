@@ -1,24 +1,33 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="desktop/assets/mascot/frog-dark-safe.svg">
+  <img src="desktop/assets/mascot/frog-light-safe.svg" width="104" alt="">
+</picture>
+
 # agent-blast-radius
 
 **What can your AI agents reach, and what can they do without asking you?**
 
-[![CI](https://github.com/opensilex-ai/agent-blast-radius/actions/workflows/ci.yml/badge.svg)](https://github.com/opensilex-ai/agent-blast-radius/actions/workflows/ci.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
-![Zero dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)
-![Runs locally](https://img.shields.io/badge/network-none-brightgreen.svg)
+<a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/art/badge-license-dark.svg"><img src="docs/art/badge-license.svg" height="26" alt="License: Apache-2.0"></picture></a>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/art/badge-python-dark.svg"><img src="docs/art/badge-python.svg" height="26" alt="Python 3.11+"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/art/badge-dependencies-dark.svg"><img src="docs/art/badge-dependencies.svg" height="26" alt="0 dependencies"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/art/badge-network-dark.svg"><img src="docs/art/badge-network.svg" height="26" alt="0 network calls"></picture>
+
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/art/story-narrow-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/art/story-narrow.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/art/story-dark.svg">
+  <img src="docs/art/story.svg" width="880" alt="The demo setup in five steps: 3 agents and 9 MCP servers, 11 of 12 kinds of access in reach, 9 of them without asking, one Slack message that can leak .env, and a blast radius score of 72 out of 100">
+</picture>
+
+</div>
 
 ```bash
 uvx agent-blast-radius
 ```
 
 One command. Runs locally. No API key, no account, nothing sent anywhere.
-
-<img src="docs/blast-radius.png" alt="agent-blast-radius graph: three agents, their MCP servers and built-in tools, and the twelve kinds of access they reach" width="900">
-
-</div>
 
 agent-blast-radius reads the config files of **Claude Code, Codex, Cursor, Gemini CLI, Claude Desktop, Windsurf, VS Code, Cline, Roo Code, Zed, opencode and Amazon Q**, then draws every tool, MCP server and auto-approval your agents hold, gives your setup a **blast radius score**, and tells you the one-line config change that shrinks it.
 
@@ -37,6 +46,16 @@ uvx agent-blast-radius --demo     # the example setup in the picture above
 uvx agent-blast-radius            # your machine: ~ and the current project
 pipx run agent-blast-radius       # if you use pipx instead of uv
 ```
+
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/art/terminal-narrow-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/art/terminal-narrow.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/art/terminal-dark.svg">
+  <img src="docs/art/terminal.svg" width="880" alt="agent-blast-radius --demo in a terminal: the score, what each agent can do and whether it asks, and the first finding with its fix">
+</picture>
+
+<details>
+<summary>The same output as text</summary>
 
 ```
 Blast radius score: 72/100 (high)
@@ -62,16 +81,25 @@ Findings
 Wrote ./blast-radius.svg and ./blast-radius.html
 ```
 
+</details>
+
 You get `blast-radius.svg` (the picture) and `blast-radius.html` (the picture, every finding with its fix, and every grant with its source).
 
 ## Before and after
 
-Two configs for the same kind of project. Both are in [`examples/`](examples/), and in a clone of this repo `uvx agent-blast-radius --home examples/yolo examples/yolo` reproduces the left one.
+Two configs for the same kind of project. Both are in [`examples/`](examples/), and in a clone of this repo `uvx agent-blast-radius --home examples/yolo examples/yolo` reproduces the first one.
 
-| `examples/yolo`: bypass mode + full-access Codex | `examples/claude-code-hardened` |
-|---|---|
-| <img src="docs/example-yolo.png" width="440"> | <img src="docs/example-claude-code-hardened.png" width="440"> |
-| **69/100**: the agent can run anything, read any credential and send it anywhere | **16/100**: commands are pre-approved one by one, `.env` is denied, `curl` is blocked |
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/art/compare-narrow-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/art/compare-narrow.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/art/compare-dark.svg">
+  <img src="docs/art/compare.svg" width="880" alt="Two blast radius wheels. Approvals off: 69 out of 100. Locked down: 16 out of 100">
+</picture>
+
+- **69/100, `examples/yolo`**: bypass mode and full-access Codex. The agent can run anything, read any credential and send it anywhere.
+- **16/100, `examples/claude-code-hardened`**: commands are pre-approved one by one, `.env` is denied, `curl` is blocked.
+
+Each slice is one kind of access, as wide as its weight in the score. Dark means no approval, light means pre-approved for a narrow scope, grey means it asks first. The filled share of the wheel is the score.
 
 ## Share your score
 
@@ -176,6 +204,8 @@ Each of 12 kinds of access has a weight (shell and payments highest, reading pro
 - Settings that live only in an app's database (Cursor's auto-run) are not visible to it.
 
 ## Contributing
+
+[![CI](https://github.com/opensilex-ai/agent-blast-radius/actions/workflows/ci.yml/badge.svg)](https://github.com/opensilex-ai/agent-blast-radius/actions/workflows/ci.yml)
 
 The most useful PR is one line in [`catalog.py`](src/agent_blast_radius/catalog.py) for an MCP server you use. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [good first issues](../../issues?q=is%3Aopen+label%3A%22good+first+issue%22).
 
