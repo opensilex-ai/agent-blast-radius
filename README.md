@@ -16,7 +16,7 @@ uvx agent-blast-radius
 
 One command. Runs locally. No API key, no account, nothing sent anywhere.
 
-<img src="docs/blast-radius.png" alt="agent-blast-radius graph: three agents, their MCP servers and built-in tools, and the twelve kinds of access they reach" width="900">
+<img src="docs/art/blast-radius-demo.svg" alt="agent-blast-radius graph: three agents, their MCP servers and built-in tools, and the twelve kinds of access they reach" width="900">
 
 </div>
 
@@ -70,7 +70,7 @@ Two configs for the same kind of project. Both are in [`examples/`](examples/), 
 
 | `examples/yolo`: bypass mode + full-access Codex | `examples/claude-code-hardened` |
 |---|---|
-| <img src="docs/example-yolo.png" width="440"> | <img src="docs/example-claude-code-hardened.png" width="440"> |
+| <img src="docs/art/example-yolo.svg" width="440" alt="examples/yolo: 69 of 100"> | <img src="docs/art/example-claude-code-hardened.svg" width="440" alt="examples/claude-code-hardened: 16 of 100"> |
 | **69/100**: the agent can run anything, read any credential and send it anywhere | **16/100**: commands are pre-approved one by one, `.env` is denied, `curl` is blocked |
 
 ## Share your score
