@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="desktop/assets/mascot/frog-dark-safe.svg">
-  <img src="desktop/assets/mascot/frog-light-safe.svg" width="104" alt="">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/art/frog-dark.svg">
+  <img src="docs/art/frog.svg" width="104" alt="">
 </picture>
 
 # agent-blast-radius
@@ -14,12 +14,14 @@
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/art/badge-dependencies-dark.svg"><img src="docs/art/badge-dependencies.svg" height="26" alt="0 dependencies"></picture>
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/art/badge-network-dark.svg"><img src="docs/art/badge-network.svg" height="26" alt="0 network calls"></picture>
 
+<p align="center">
 <picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/art/story-narrow-dark.svg">
   <source media="(max-width: 600px)" srcset="docs/art/story-narrow.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/art/story-dark.svg">
   <img src="docs/art/story.svg" width="880" alt="The demo setup in five steps: 3 agents and 9 MCP servers, 11 of 12 kinds of access in reach, 9 of them without asking, one Slack message that can leak .env, and a blast radius score of 72 out of 100">
 </picture>
+</p>
 
 </div>
 
@@ -47,12 +49,14 @@ uvx agent-blast-radius            # your machine: ~ and the current project
 pipx run agent-blast-radius       # if you use pipx instead of uv
 ```
 
+<p align="center">
 <picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/art/terminal-narrow-dark.svg">
   <source media="(max-width: 600px)" srcset="docs/art/terminal-narrow.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/art/terminal-dark.svg">
   <img src="docs/art/terminal.svg" width="880" alt="agent-blast-radius --demo in a terminal: the score, what each agent can do and whether it asks, and the first finding with its fix">
 </picture>
+</p>
 
 <details>
 <summary>The same output as text</summary>
@@ -89,17 +93,19 @@ You get `blast-radius.svg` (the picture) and `blast-radius.html` (the picture, e
 
 Two configs for the same kind of project. Both are in [`examples/`](examples/), and in a clone of this repo `uvx agent-blast-radius --home examples/yolo examples/yolo` reproduces the first one.
 
+<p align="center">
 <picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/art/compare-narrow-dark.svg">
   <source media="(max-width: 600px)" srcset="docs/art/compare-narrow.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/art/compare-dark.svg">
   <img src="docs/art/compare.svg" width="880" alt="Two blast radius wheels. Approvals off: 69 out of 100. Locked down: 16 out of 100">
 </picture>
+</p>
 
 - **69/100, `examples/yolo`**: bypass mode and full-access Codex. The agent can run anything, read any credential and send it anywhere.
 - **16/100, `examples/claude-code-hardened`**: commands are pre-approved one by one, `.env` is denied, `curl` is blocked.
 
-Each slice is one kind of access, as wide as its weight in the score. Dark means no approval, light means pre-approved for a narrow scope, grey means it asks first. The filled share of the wheel is the score.
+Each slice is one kind of access, as wide as its weight in the score. A slice that reaches the rim needs no approval, one that stops partway is pre-approved for a narrow scope, and a short grey one asks first. The filled share of the wheel is the score.
 
 ## Share your score
 

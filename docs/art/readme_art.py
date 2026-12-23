@@ -192,7 +192,7 @@ class Wheel:
         c = self.a.c
         s = f'<circle r="{self.R}" fill="none" stroke="{c["ring"]}"/>'
         for f in () if only_outer else (.2, .5):
-            s += f'<circle r="{self.radius(f):.1f}" fill="none" stroke="{c["ring"]}" stroke-dasharray="1.5 3.5" stroke-linecap="round"/>'
+            s += f'<circle r="{self.radius(f) - 1.2:.1f}" fill="none" stroke="{c["ring"]}" stroke-dasharray="1.5 3.5" stroke-linecap="round"/>'
         return s
 
     def spokes(self) -> str:
@@ -615,6 +615,14 @@ def badge(theme: str, left: str, right: str) -> str:
     return A.svg(frame=False)
 
 
+def frog(theme: str) -> str:
+    """The SILEX frog from the desktop app, standing still: one moving picture at a time."""
+    svg = (ROOT / "desktop" / "assets" / "mascot" / f"frog-{theme}-safe.svg").read_text(encoding="utf-8")
+    svg = re.sub(r"<metadata>.*?</metadata>", "", svg, flags=re.S)
+    svg = re.sub(r"<style>.*?</style>", "<style>.rd-safe{opacity:0}</style>", svg, flags=re.S)
+    return re.sub(r'aria-label="[^"]*"', 'aria-label="SILEX frog"', svg)
+
+
 # ---------------------------------------------------------------- build
 def build() -> dict[str, str]:
     """File name -> SVG text, for every picture."""
@@ -623,6 +631,7 @@ def build() -> dict[str, str]:
         for name, fn in (("story", story), ("terminal", terminal), ("compare", compare)):
             out[f"{name}{tail}.svg"] = fn(d, theme, False)
             out[f"{name}-narrow{tail}.svg"] = fn(d, theme, True)
+        out[f"frog{tail}.svg"] = frog(theme)
         for name, (left, right) in BADGES.items():
             out[f"badge-{name}{tail}.svg"] = badge(theme, left, right)
     return out
