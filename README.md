@@ -1,10 +1,5 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/art/frog-dark.svg">
-  <img src="docs/art/frog.svg" width="104" alt="">
-</picture>
-
 # agent-blast-radius
 
 **What can your AI agents reach, and what can they do without asking you?**
@@ -16,10 +11,10 @@
 
 <p align="center">
 <picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/art/story-narrow-dark.svg">
-  <source media="(max-width: 600px)" srcset="docs/art/story-narrow.svg">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/art/story-dark.svg">
-  <img src="docs/art/story.svg" width="880" alt="The demo setup in five steps: 3 agents and 9 MCP servers, 11 of 12 kinds of access in reach, 9 of them without asking, one Slack message that can leak .env, and a blast radius score of 72 out of 100">
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/art/demo-narrow-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/art/demo-narrow.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/art/demo-dark.svg">
+  <img src="docs/art/demo.svg" width="880" alt="A terminal prints every permission the agents have. The text is pulled into a small frog on the desktop, which turns red. A click on the frog opens a panel: blast radius 72 out of 100, high, and what to fix">
 </picture>
 </p>
 
@@ -41,6 +36,15 @@ Every MCP server you add and every "always allow" you click widens what your age
 
 agent-blast-radius answers that from files you already have, in about a second.
 
+<p align="center">
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/art/story-narrow-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/art/story-narrow.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/art/story-dark.svg">
+  <img src="docs/art/story.svg" width="880" alt="The demo setup in five steps: 3 agents and 9 MCP servers, 11 of 12 kinds of access in reach, 9 of them without asking, one Slack message that can leak .env, and a blast radius score of 72 out of 100">
+</picture>
+</p>
+
 ## Try it
 
 ```bash
@@ -49,17 +53,8 @@ uvx agent-blast-radius            # your machine: ~ and the current project
 pipx run agent-blast-radius       # if you use pipx instead of uv
 ```
 
-<p align="center">
-<picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/art/terminal-narrow-dark.svg">
-  <source media="(max-width: 600px)" srcset="docs/art/terminal-narrow.svg">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/art/terminal-dark.svg">
-  <img src="docs/art/terminal.svg" width="880" alt="agent-blast-radius --demo in a terminal: the score, what each agent can do and whether it asks, and the first finding with its fix">
-</picture>
-</p>
-
 <details>
-<summary>The same output as text</summary>
+<summary>What it prints</summary>
 
 ```
 Blast radius score: 72/100 (high)
@@ -88,6 +83,21 @@ Wrote ./blast-radius.svg and ./blast-radius.html
 </details>
 
 You get `blast-radius.svg` (the picture) and `blast-radius.html` (the picture, every finding with its fix, and every grant with its source).
+
+## On your desktop
+
+The frog in the picture is a desktop app that runs the scan for you. It sits on your desktop, scans again when an agent's config changes, and turns red when the risk is high. Click it for the score and what to fix. The scan runs locally.
+
+It is a prototype with no installer yet, so run it from a clone, with Node 20+ and Python 3.11+:
+
+```bash
+cd desktop
+npm install
+npm run demo     # a throwaway project; right-click the frog > Demo to make it dangerous
+npm start        # your machine
+```
+
+More in [desktop/README.md](desktop/README.md).
 
 ## Before and after
 

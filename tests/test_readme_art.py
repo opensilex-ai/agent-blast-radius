@@ -47,3 +47,10 @@ def test_pictures_need_nothing_from_outside():
         ET.fromstring(svg)  # one repeated attribute and browsers show nothing
         assert "<script" not in svg and "@import" not in svg and "@font-face" not in svg
         assert set(re.findall(r'https?://[^"\s)]+', svg)) <= {"http://www.w3.org/2000/svg"}, path.name
+
+
+def test_desktop_words_come_from_the_app():
+    words = load().strings()
+    app = (ROOT / "desktop" / "ui" / "i18n.js").read_text(encoding="utf-8")
+    for key in ("attention", "scoreLine", "firstScan", "fullReport", "rescan", "local", "ABR001", "ABR002", "ABR003", "ABR004"):
+        assert words[key] and f'"{words[key]}"' in app, key
