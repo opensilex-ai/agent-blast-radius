@@ -3,6 +3,7 @@
 (function () {
   const { t, grade } = window.ABR_I18N;
   const { frog, artState } = window.ABR_MASCOT;
+  const says = window.ABR_BUBBLE.createBubble();
   const L = t();
   const pet = document.getElementById("pet");
   const hop = document.getElementById("hop");
@@ -34,7 +35,15 @@
     pet.classList.toggle("attention", worried && !S?.snoozed);
     const r = S?.result;
     pet.title = !r ? L.scanning : st === "safe" ? L.petCalm : L.petTip(r.summary.score, L.grade[grade(r.summary.score)]);
-    if (st === "safe") hideBubble();
+    apply(says.state(st, Boolean(S?.snoozed)));
+  }
+
+  function apply(what) {
+    bubble.classList.toggle("quiet", what === "scanning");
+    if (what === "scanning") showBubble(L.scanning, 0);
+    else if (what === "attention") showBubble(L.attention);
+    else if (what === "attention-short") showBubble(L.attention, 4000);
+    else if (what === "hide") hideBubble();
   }
 
   function showBubble(text, ms = 12000) {
@@ -88,11 +97,10 @@
     e.preventDefault();
     window.abr.petMenu();
   });
-  pet.addEventListener("pointerenter", () => {
-    if (pet.classList.contains("attention") && bubble.hidden) showBubble(L.attention, 4000);
-  });
+  pet.addEventListener("pointerenter", () => apply(says.hover(Boolean(S?.snoozed), bubble.hidden)));
 
   window.abr.onState((s) => { S = s; render(); });
-  window.abr.onBubble?.((text) => showBubble(text || L.attention));
+  // the main process sends this when a scan finds something; the frog says it once it is back
+  window.abr.onBubble?.(() => apply(says.attention(Boolean(S?.snoozed))));
   window.abr.getState().then((s) => { S = s; render(); });
 })();

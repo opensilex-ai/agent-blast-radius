@@ -41,6 +41,10 @@ body.st-high { --edge: #D98777; }
 .bubble { position: absolute; top: 4px; left: 6px; max-width: 168px; padding: 7px 12px; border: 1.5px solid var(--edge); border-radius: 14px; background: var(--bubble); color: var(--bubble-ink); font: 600 12.5px/1.3 inherit; font-family: inherit; text-align: left; box-shadow: 0 4px 14px rgba(43, 50, 69, .16); cursor: pointer; animation: pop .35s cubic-bezier(.3, 1.6, .5, 1); }
 .bubble::after { content: ""; position: absolute; left: 30px; bottom: -8px; width: 12px; height: 12px; background: var(--bubble); border-right: 1.5px solid var(--edge); border-bottom: 1.5px solid var(--edge); transform: rotate(45deg); }
 .bubble[hidden] { display: none; }
+.bubble.quiet, .bubble.quiet::after { border-color: #DDE2EC; }
+body.dark .bubble.quiet, body.dark .bubble.quiet::after { border-color: #343C50; }
+.bubble.quiet { color: #4B5670; font-weight: 500; }
+body.dark .bubble.quiet { color: #AEB7CA; }
 @keyframes pop { from { transform: scale(.6) translateY(8px); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {

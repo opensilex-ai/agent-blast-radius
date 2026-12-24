@@ -3,3 +3,4 @@ node_modules
 preview/*
 !preview/index.html
 !preview/bridge.js
+screenshots/pet-scan-frames/

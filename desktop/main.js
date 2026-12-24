@@ -432,9 +432,20 @@ async function shots(dir) {
   showPopup();
   await snap(popup, "1-safe");
   popup.hide();
+  // the scanning frog as a short loop: frames for scripts/scan_loop.py, which makes pet-scan.webp
+  state = { ...state, status: "scanning" };
+  push();
+  await sleep(400);
+  const frames = path.join(dir, "pet-scan-frames");
+  fs.mkdirSync(frames, { recursive: true });
+  for (let i = 0, t0 = Date.now(); Date.now() - t0 < 8200; i++) {
+    const img = await pet.webContents.capturePage();
+    fs.writeFileSync(path.join(frames, `${String(i).padStart(3, "0")}-${Date.now() - t0}.png`), img.toPNG());
+    await sleep(60);
+  }
+  await snap(pet, "pet-scan");
   demo.bypass(target.project);
   await nextScan();
-  await snap(pet, "pet-scan");
   await sleep(2600);
   await snap(pet, "pet-high");
   const lead = state.change?.added?.[0];
