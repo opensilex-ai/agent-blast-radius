@@ -57,7 +57,7 @@ function parseAbrCli(raw) {
 }
 
 // Which command runs the CLI, in order of preference:
-//   1. ABR_CLI, e.g. "silex-blast-radius" or "uvx silex-blast-radius"
+//   1. ABR_CLI, e.g. "silex-blast-radius" or "uvx --from <repo> silex-blast-radius"
 //   2. this repository's own src/ (when the app runs from a clone)
 //   3. agent-blast-radius on PATH
 function resolveCli() {
