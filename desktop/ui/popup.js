@@ -21,7 +21,7 @@
     const L = t(S.lang);
     const r = S.result;
     const st = S.status === "error" && !r ? "warn" : artState(r, false);
-    document.body.className = `st-${st}`;
+    document.body.className = `st-${st}${S.theme === "dark" ? " dark" : ""}`;
     const name = S.project ? S.project.split(/[\\/]/).filter(Boolean).pop() || S.project : "";
 
     let html = "";

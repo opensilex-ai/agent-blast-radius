@@ -8,9 +8,9 @@
   const hop = document.getElementById("hop");
   const holder = document.getElementById("frog");
   const bubble = document.getElementById("bubble");
-  const SCAN_MIN = 2400; // show the scan light for at least one full turn
+  const SCAN_MIN = 3200; // show the morph for a moment even when a scan is quick
   let S = null;
-  let shown = null; // "state/theme" on screen
+  let shown = null; // state on screen
   let scanSince = 0;
   let scanTimer = null;
   let bubbleTimer = null;
@@ -24,12 +24,12 @@
       if (left > 0) { clearTimeout(scanTimer); scanTimer = setTimeout(render, left); }
       else scanSince = 0;
     }
-    const theme = S?.theme === "light" ? "light" : "dark";
-    if (`${st}/${theme}` !== shown) {
-      holder.innerHTML = frog(st, theme);
-      shown = `${st}/${theme}`;
+    if (st !== shown) {
+      holder.innerHTML = frog(st);
+      shown = st;
     }
-    document.body.className = `st-${st}${theme === "light" ? " light" : ""}`;
+    document.body.className = `st-${st}${S?.theme === "dark" ? " dark" : ""}`;
+    pet.classList.toggle("scanning", st === "scan");
     const worried = st === "warn" || st === "high";
     pet.classList.toggle("attention", worried && !S?.snoozed);
     const r = S?.result;
@@ -48,9 +48,9 @@
     clearTimeout(bubbleTimer);
   }
 
-  // ---- idle life: a wiggle now and then (the art blinks its own scan light)
+  // ---- idle life: a wiggle now and then
   (function wiggleLoop() {
-    if (!pet.classList.contains("attention") && !pet.classList.contains("dragging")) {
+    if (!pet.classList.contains("attention") && !pet.classList.contains("dragging") && !pet.classList.contains("scanning")) {
       hop.classList.add("wiggle");
       setTimeout(() => hop.classList.remove("wiggle"), 950);
     }

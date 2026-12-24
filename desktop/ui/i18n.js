@@ -21,7 +21,7 @@
       outOf: "/100",
       sinceLast: (d) => (d > 0 ? `${d} higher than last scan` : d < 0 ? `${-d} lower than last scan` : "same as last scan"),
       firstScan: "first scan",
-      reach: (s) => `${s.agents} agent${s.agents === 1 ? "" : "s"}, ${s.capabilities_without_approval} of 12 kinds of access without asking`,
+      reach: (s) => `${s.agents} agent${s.agents === 1 ? "" : "s"}, ${s.capabilities_without_approval} of 12 kinds of access never ask`,
       scannedAgo: (m) => (m < 1 ? "scanned just now" : m < 60 ? `scanned ${m} min ago` : `scanned ${Math.floor(m / 60)} h ago`),
       scanning: "Scanning…",
       changes: "What changed",

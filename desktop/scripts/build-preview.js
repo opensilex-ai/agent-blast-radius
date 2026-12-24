@@ -71,11 +71,9 @@ async function main() {
   // the frog art and the tray icons the fake menu bar uses
   const ART = path.join(__dirname, "..", "assets", "mascot");
   fs.mkdirSync(path.join(OUT, "mascot"), { recursive: true });
-  for (const theme of ["dark", "light"])
-    for (const st of ["safe", "scan", "warn", "high"]) {
-      fs.copyFileSync(path.join(ART, `frog-${theme}-${st}.svg`), path.join(OUT, "mascot", `frog-${theme}-${st}.svg`));
-      fs.copyFileSync(path.join(ART, `tray-${theme}-${st}-16@2x.png`), path.join(OUT, "mascot", `tray-${theme}-${st}-16@2x.png`));
-    }
+  const art = ["morph.webp", ...["safe", "warn", "high"].flatMap((st) => [`frog-${st}.png`, `tray-${st}-16@2x.png`, `notify-${st}.png`]),
+    ...[0, 1, 2, 3, 4, 5].map((i) => `tray-scan-${i}-16@2x.png`)];
+  for (const f of art) fs.copyFileSync(path.join(ART, f), path.join(OUT, "mascot", f));
   console.log("wrote", OUT, { calm: safe.summary.score, uneasy: small.summary.score, alarmed: yolo.summary.score });
 }
 main().catch((e) => { console.error(e); process.exit(1); });

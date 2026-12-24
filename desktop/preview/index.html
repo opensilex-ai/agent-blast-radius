@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Frog desktop pet preview</title>
-<meta name="claude:search" content="An interactive preview of a desktop pet for agent-blast-radius: a glowing neon-tube frog that sits on a mock desktop, bobs, sweeps a scan light, and fills up from green to amber to red like a water level when an AI agent config becomes risky, saying I need your attention. Drag the frog around, click it for a dark neon panel with the score as a water level, what changed and how to fix it, or right-click for its menu. Buttons play the safe, scanning, warning, high-risk and fixed states, on a dark or light desktop.">
+<meta name="claude:search" content="An interactive preview of a desktop pet for agent-blast-radius: the SILEX Fluid Morph frog sits on a mock desktop and keeps its green belly; a small dot in its lower-right corner turns amber or coral when an AI agent config becomes risky, and it says I need your attention. While it scans it morphs from cloud to ball to frog. Click it for a light SILEX panel with the score, what changed and how to fix it, or right-click for its menu. Buttons play the safe, scanning, warning, high-risk and fixed states, on a light or dark desktop.">
 <style>
-:root{color-scheme:dark;--wall:#07110D;--ink:#E3F6EC;--soft:#8DB3A2;--bar:rgba(16,28,23,.86);--barink:#E3F6EC;--tube:#46FFB0}
-body.light-desk{--wall:#EEF3F0;--ink:#0B2A1E;--soft:#4E6B5E;--bar:rgba(250,252,251,.88);--barink:#0B2A1E;--tube:#00A870}
+:root{color-scheme:light;--wall:#F2F4F8;--ink:#2B3245;--soft:#4B5670;--bar:rgba(255,255,255,.86);--barink:#2B3245;--accent:#624A9F;--accent-fill:#F2ECFC;--line:#DDE2EC}
+body.dark-desk{color-scheme:dark;--wall:#12161F;--ink:#E8ECF4;--soft:#AEB7CA;--bar:rgba(28,34,48,.88);--barink:#E8ECF4;--accent:#C9B5F2;--accent-fill:#24203A;--line:#2A3142}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--wall);color:var(--ink);font:16px/1.55 ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
 button{font:inherit;cursor:pointer}
-button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button:focus-visible,a:focus-visible{outline:2px solid #A68BE3;outline-offset:2px}
 
 .menubar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:18px;height:34px;padding:0 14px;background:var(--bar);color:var(--barink);font-size:13.5px;backdrop-filter:blur(12px)}
 .menubar b{font-weight:700}
@@ -21,16 +21,16 @@ button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .themebtn{height:26px;padding:0 10px;border:1px solid color-mix(in srgb,var(--barink) 30%,transparent);border-radius:999px;background:none;color:var(--barink);font-size:12.5px}
 .tray img{width:22px;height:22px}
 
-.desk{position:relative;min-height:calc(100vh - 34px);overflow:hidden;background:linear-gradient(color-mix(in srgb,var(--tube) 6%,transparent) 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,color-mix(in srgb,var(--tube) 6%,transparent) 1px,transparent 1px) 0 0/28px 28px,radial-gradient(1000px 600px at 85% 105%,color-mix(in srgb,var(--tube) 14%,transparent),transparent 70%),var(--wall)}
+.desk{position:relative;min-height:calc(100vh - 34px);overflow:hidden;background:var(--wall)}
 .intro{position:relative;z-index:1;max-width:560px;padding:40px 24px 24px 40px}
 .intro h1{margin:0 0 14px;font-size:clamp(32px,4.2vw,46px);line-height:1.08;font-weight:700;letter-spacing:-.4px}
 .intro p{margin:0 0 12px;color:var(--soft)}
 .intro p b{color:var(--ink)}
 .steps{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 12px}
-.steps button{min-height:44px;padding:0 16px;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:999px;background:transparent;color:var(--ink)}
-.steps button[aria-pressed=true]{border-color:var(--tube);color:var(--tube);box-shadow:0 0 10px color-mix(in srgb,var(--tube) 40%,transparent),inset 0 0 8px color-mix(in srgb,var(--tube) 25%,transparent);font-weight:700}
-.play{min-height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--tube);color:#052014;font-weight:700;box-shadow:0 0 14px color-mix(in srgb,var(--tube) 50%,transparent)}
-body.light-desk .play{color:#fff}
+.steps button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink)}
+.steps button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-fill);color:var(--accent);font-weight:700}
+.play{min-height:44px;padding:0 20px;border:0;border-radius:999px;background:#624A9F;color:#fff;font-weight:700}
+body.dark-desk .play{background:#A68BE3;color:#14101F}
 .tips{margin:22px 0 0;padding:0;list-style:none;font-size:14px;color:var(--soft)}
 .tips li{padding:3px 0}
 .tips b{color:var(--ink)}
@@ -42,10 +42,11 @@ body.light-desk .play{color:#fff}
 .notif b{display:block;font-size:14px}
 .notif span{font-size:13px;color:#c5ccc8;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .notif small{font-size:12px;color:#98a29d}
-body.light-desk .notif{background:rgba(250,252,249,.97);color:#26302a}body.light-desk .notif span{color:#4c5a51}
-.popwrap{position:absolute;z-index:6;width:380px;max-width:calc(100% - 16px);border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.35);transition:opacity .18s}
+body:not(.dark-desk) .notif{background:rgba(255,255,255,.97);color:#2B3245}body:not(.dark-desk) .notif span{color:#4B5670}body:not(.dark-desk) .notif small{color:#4B5670}
+.popwrap{position:absolute;z-index:6;width:380px;max-width:calc(100% - 16px);border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(20,24,36,.22);transition:opacity .18s}
 .popwrap.away{opacity:0;pointer-events:none}
-.popwrap iframe{display:block;width:100%;height:600px;border:0;background:#07110D}
+.popwrap iframe{display:block;width:100%;height:600px;border:0;background:#fff}
+body.dark-desk .popwrap iframe{background:#12161F}
 .menu{position:absolute;z-index:9;min-width:250px;margin:0;padding:5px;list-style:none;border-radius:10px;background:rgba(30,34,38,.98);color:#eef1ef;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 .menu[hidden]{display:none}
 .menu button{display:block;width:100%;padding:6px 10px;border:0;border-radius:6px;background:none;color:inherit;text-align:left}
@@ -53,7 +54,7 @@ body.light-desk .notif{background:rgba(250,252,249,.97);color:#26302a}body.light
 .menu hr{border:0;border-top:1px solid rgba(255,255,255,.12);margin:4px 6px}
 .toast{position:fixed;left:50%;bottom:22px;z-index:30;transform:translateX(-50%);max-width:calc(100% - 32px);padding:10px 16px;border-radius:12px;background:#fff;color:#26302a;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .toast[hidden]{display:none}
-.toast a{color:#007a52;font-weight:700}
+.toast a{color:#624A9F;font-weight:700}
 
 @media(max-width:760px){.intro{padding:24px 16px 8px}.desk{min-height:1100px}.hide-s{display:none}}
 @media(prefers-reduced-motion:reduce){.notif{transition:none}}
@@ -63,16 +64,16 @@ body.light-desk .notif{background:rgba(250,252,249,.97);color:#26302a}body.light
 <div class="menubar">
   <b>Finder</b><span class="hide-s">File</span><span class="hide-s">Edit</span><span class="hide-s">View</span>
   <span class="gap"></span>
-  <button class="themebtn" id="themebtn">Light desktop</button>
-  <button class="tray" id="tray" aria-label="Open the frog's panel"><img id="trayImg" src="mascot/tray-dark-safe-16@2x.png" alt=""><span id="trayScore">16</span></button>
+  <button class="themebtn" id="themebtn">Dark desktop</button>
+  <button class="tray" id="tray" aria-label="Open the frog's panel"><img id="trayImg" src="mascot/tray-safe-16@2x.png" alt=""><span id="trayScore">16</span></button>
   <span id="clock">Wed 11:32</span>
 </div>
 
 <main class="desk" id="desk">
   <section class="intro">
-    <h1>A neon frog that sits on your desktop and watches your AI agents</h1>
+    <h1>A frog that sits on your desktop and watches your AI agents</h1>
     <p>It reads the config files of Claude Code, Codex, Cursor and nine other agents on your machine, and scans again whenever one changes. Nothing is sent anywhere.</p>
-    <p>Risk rises in its body <b>like a water level</b>: green and empty when all is well, amber and half full for a warning, red and nearly full for high risk. Then it hops and says <b>I need your attention</b>, and stays that way until the problem is fixed. Its mouth turns into a scan light now and then, and keeps sweeping while it scans.</p>
+    <p>The frog keeps its green belly. When something is risky, <b>a small dot</b> in its lower-right corner turns amber for a warning, or coral with a "!" for high risk. Then it hops and says <b>I need your attention</b>, and the dot stays until the problem is fixed. While it scans, it <b>morphs</b> from cloud to ball to frog.</p>
     <div class="steps" role="group" aria-label="Frog state">
       <button data-s="calm" aria-pressed="true">Safe</button>
       <button data-s="scan" aria-pressed="false">Scanning</button>
@@ -85,12 +86,12 @@ body.light-desk .notif{background:rgba(250,252,249,.97);color:#26302a}body.light
       <li><b>Drag</b> the frog anywhere. The app remembers where you put it.</li>
       <li><b>Click</b> it for the panel: score, what changed, where it comes from, how to fix it.</li>
       <li><b>Right-click</b> it for the full report, Ask Claude, or snooze.</li>
-      <li><b>Light desktop</b> in the menu bar shows the light-theme frog and tray icon.</li>
+      <li><b>Dark desktop</b> in the menu bar shows the dark menu bar and the dark panel.</li>
     </ul>
   </section>
 
   <button class="notif" id="notif" aria-live="polite">
-    <img id="nIcon" src="mascot/tray-dark-high-16@2x.png" alt="">
+    <img id="nIcon" src="mascot/notify-high.png" alt="">
     <div><b id="nTitle"></b><span id="nBody"></span></div>
     <small>now</small>
   </button>
@@ -107,7 +108,7 @@ body.light-desk .notif{background:rgba(250,252,249,.97);color:#26302a}body.light
   const S = window.ABR_STATES, L = window.ABR_I18N.t(), G = window.ABR_I18N.grade;
   const $ = (id) => document.getElementById(id);
   const desk = $("desk"), petF = $("petframe"), popF = $("popframe"), pop = $("pop"), notif = $("notif"), menu = $("menu"), toast = $("toast");
-  let cur = "calm", snoozed = false, timers = [], drag = null, focus = null, askFocus = null, light = false, scanning = false;
+  let cur = "calm", snoozed = false, timers = [], drag = null, focus = null, askFocus = null, dark = false, scanning = false, pulse = null;
 
   const mood = (r) => r.summary.score >= 50 ? "alarmed" : (r.summary.score >= 25 || r.findings.some((f) => f.severity === "high")) ? "uneasy" : "calm";
   const ART = { calm: "safe", uneasy: "warn", alarmed: "high" };
@@ -116,14 +117,23 @@ body.light-desk .notif{background:rgba(250,252,249,.97);color:#26302a}body.light
   const top = () => [...S[cur].result.findings].sort((a, b) => SEV[b.severity] - SEV[a.severity])[0];
 
   function stateFor() {
-    return { ...S[cur], status: scanning ? "scanning" : "ok", scannedAt: Date.now() - (cur === "calm" ? 12 * 60000 : 0), snoozed, focus, askFocus, theme: light ? "light" : "dark" };
+    return { ...S[cur], status: scanning ? "scanning" : "ok", scannedAt: Date.now() - (cur === "calm" ? 12 * 60000 : 0), snoozed, focus, askFocus, theme: dark ? "dark" : "light" };
   }
   function send() {
     const s = stateFor();
     petF.contentWindow?.postMessage({ type: "state", state: s }, "*");
     popF.contentWindow?.postMessage({ type: "state", state: s }, "*");
-    $("trayImg").src = `mascot/tray-${light ? "light" : "dark"}-${scanning ? "scan" : ART[mood(s.result)]}-16@2x.png`;
+    trayPulse();
+    if (!scanning) $("trayImg").src = `mascot/tray-${ART[mood(s.result)]}-16@2x.png`;
     $("trayScore").textContent = s.result.summary.score;
+  }
+  // while it scans the tray icon breathes gently, as in the app
+  function trayPulse() {
+    if (scanning && !pulse && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      let i = 0;
+      pulse = setInterval(() => { i = (i + 1) % 10; $("trayImg").src = `mascot/tray-scan-${i < 6 ? i : 10 - i}-16@2x.png`; }, 160);
+    } else if (scanning && !pulse) $("trayImg").src = "mascot/tray-safe-16@2x.png";
+    else if (!scanning && pulse) { clearInterval(pulse); pulse = null; }
   }
   function setState(name, scan = false) {
     cur = name; focus = null; askFocus = null; scanning = scan;
@@ -135,7 +145,7 @@ body.light-desk .notif{background:rgba(250,252,249,.97);color:#26302a}body.light
     const st = S[name], lead = S.leads[name], s = st.result.summary.score;
     $("nTitle").textContent = L.notifyTitle(st.change.prevScore, s, L.grade[G(s)]);
     $("nBody").textContent = L.notifyBody(L.titles[lead.id] || lead.title, lead.agent, lead.evidence[0].file);
-    $("nIcon").src = `mascot/tray-dark-${ART[mood(st.result)]}-16@2x.png`;
+    $("nIcon").src = `mascot/notify-${ART[mood(st.result)]}.png`;
     notif.dataset.s = name;
     notif.classList.add("show");
     petF.contentWindow?.postMessage({ type: "bubble", text: L.attention }, "*");
@@ -198,7 +208,7 @@ body.light-desk .notif{background:rgba(250,252,249,.97);color:#26302a}body.light
       case "open": return showPop(t && mood(S[cur].result) !== "calm" ? key(t) : null);
       case "report": return report();
       case "ask": return showPop(key(t), true);
-      case "snooze": snoozed = true; send(); return say("Alerts snoozed for an hour. The hat stays on while the problem is there.");
+      case "snooze": snoozed = true; send(); return say("Alerts snoozed for an hour. The dot stays on while the problem is there.");
       case "unsnooze": snoozed = false; send(); return say("Alerts are back on.");
       case "quit": return say("In the app, this quits. The frog stays here in the preview.");
     }
@@ -256,9 +266,9 @@ body.light-desk .notif{background:rgba(250,252,249,.97);color:#26302a}body.light
     timers.push(setTimeout(() => { setState("alarmed"); alert("alarmed"); say("It found something. Click the frog, or the notification."); }, 4600));
   });
   $("themebtn").addEventListener("click", () => {
-    light = !light;
-    document.body.classList.toggle("light-desk", light);
-    $("themebtn").textContent = light ? "Dark desktop" : "Light desktop";
+    dark = !dark;
+    document.body.classList.toggle("dark-desk", dark);
+    $("themebtn").textContent = dark ? "Light desktop" : "Dark desktop";
     send();
   });
   notif.addEventListener("click", () => { notif.classList.remove("show"); setState(notif.dataset.s || "alarmed"); const l = S.leads[cur]; showPop(l ? key(l) : null); });
