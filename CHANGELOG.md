@@ -2,7 +2,7 @@
 
 ## 0.2.0
 
-**Renamed on PyPI to `silex-blast-radius`.** The name `agent-blast-radius` on PyPI belongs to an unrelated project. Until the first release there, run it from GitHub: `uvx --from git+https://github.com/opensilex-ai/agent-blast-radius silex-blast-radius`; the `agent-blast-radius` and `abr` commands still work once installed.
+**Renamed on PyPI to `silex-blast-radius`.** The name `agent-blast-radius` on PyPI belongs to an unrelated project. Install with `uvx silex-blast-radius`; the `agent-blast-radius` and `abr` commands still work once installed.
 
 Features picked from other agent and MCP scanners (see the PR for the comparison).
 

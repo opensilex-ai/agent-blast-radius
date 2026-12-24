@@ -15,7 +15,7 @@ A local permission scanner for Claude Code, Codex, Cursor and 9 more AI agents.
 </div>
 
 ```bash
-uvx --from git+https://github.com/opensilex-ai/agent-blast-radius silex-blast-radius
+uvx silex-blast-radius
 ```
 
 <div align="center">
@@ -37,9 +37,9 @@ The example setup scores **72 / 100, high**: 9 of 12 kinds of access need no app
 
 <p align="center"><sub>The frog and its panel are the <a href="#desktop-companion-prototype">desktop prototype</a>, drawn for this demo.</sub></p>
 
-The command needs [uv](https://docs.astral.sh/uv/) and runs straight from this repo. It prints the score and writes `blast-radius.svg` and `blast-radius.html` to the current folder. Add `--demo` to see the example setup first.
+The command needs [uv](https://docs.astral.sh/uv/) and installs `silex-blast-radius` from PyPI. It prints the score and writes `blast-radius.svg` and `blast-radius.html` to the current folder. Add `--demo` to see the example setup first.
 
-> There is no PyPI release yet. Keep the `--from` part. The package named `agent-blast-radius` on PyPI is a different project.
+> Install and run `silex-blast-radius`. The package named `agent-blast-radius` on PyPI is a different project.
 
 ## What it finds
 
@@ -107,7 +107,7 @@ diff -r before after
 What's your agent blast radius? Scan, apply the fixes, scan again, and post both numbers.
 
 ```bash
-uvx --from git+https://github.com/opensilex-ai/agent-blast-radius silex-blast-radius --share --badge
+uvx silex-blast-radius --share --badge
 ```
 
 `--badge` writes `blast-radius-badge.svg` for your README or profile: ![agent blast radius 72/100](docs/badge-demo.svg)
@@ -165,7 +165,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: opensilex-ai/agent-blast-radius@e0116358f1b0b0641a2755d9e1bc143602ccce94
+      - uses: opensilex-ai/agent-blast-radius@v0.2.0
         with:
           fail-on: high        # or max-score: 40
           sarif: true          # findings in the Security tab (needs security-events: write)
@@ -193,12 +193,12 @@ Or as a [pre-commit](https://pre-commit.com) hook:
 
 ```yaml
 - repo: https://github.com/opensilex-ai/agent-blast-radius
-  rev: e0116358f1b0b0641a2755d9e1bc143602ccce94
+  rev: v0.2.0
   hooks:
     - id: agent-blast-radius
 ```
 
-Both snippets pin a commit because there is no tagged release yet.
+Both snippets pin the `v0.2.0` release.
 
 ## Findings
 
