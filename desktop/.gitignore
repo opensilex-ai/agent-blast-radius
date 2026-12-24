@@ -1,0 +1,5 @@
+node_modules
+# preview/ is build output (npm run preview); index.html and bridge.js are source
+preview/*
+!preview/index.html
+!preview/bridge.js

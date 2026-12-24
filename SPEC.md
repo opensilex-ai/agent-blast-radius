@@ -75,7 +75,7 @@ Each grant is drawn as one of:
 | ABR012 | A launcher (`npx`, `uvx`, `bunx`, `pnpx`, `pipx run`, `uv tool run`, `pnpm dlx`, ...) fetches a package within 1 (short names) or 2 edits of a name in `KNOWN_PACKAGES`, or the same package under a scope within 2 edits |
 | ABR013 | MCP server with `type: sse` or a URL ending in `/sse` |
 
-Each finding has a `fingerprint`: the first 16 hex characters of SHA-256 over the rule ID, the agent and the sorted evidence sources. It does not depend on wording or order, so `--baseline` and SARIF `partialFingerprints` stay stable across versions.
+Each finding has a `fingerprint`: the first 16 hex characters of SHA-256 over the rule ID, the agent and the sorted evidence sources. It does not depend on wording or order, so `--baseline` and SARIF `partialFingerprints` stay stable across versions. Reports written by v0.1.0 have no `fingerprint` field; `--baseline` and `diff` compute it from the finding's rule, agent and evidence. Org-managed settings are cited as `(managed) managed-settings.json` on every OS, so fingerprints match across machines.
 
 ## Claude Code extras
 
@@ -92,7 +92,7 @@ Each finding has a `fingerprint`: the first 16 hex characters of SHA-256 over th
 
 1. `uvx silex-blast-radius --demo` prints the same summary on every machine: score 72, 3 agents, 9 MCP servers, 11 kinds of access reachable, 9 without approval, 33 grants.
 2. Every edge has a non-empty source file and key; tests fail otherwise.
-3. No credential value from the demo appears in any output format; tests check all five.
+3. No credential value from the demo appears in any output format; tests check terminal, JSON, SVG, HTML, Mermaid and SARIF.
 4. An empty home directory produces no agents, no edges and no findings, and does not crash.
 5. One file per format: SVG (≤ 1300 px wide, readable as a screenshot), self-contained HTML, JSON, Mermaid, badge.
 6. `--share` output contains no project path and no custom server name; tests check it.

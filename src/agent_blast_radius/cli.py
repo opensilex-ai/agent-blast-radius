@@ -66,7 +66,12 @@ def _emit(result, a, demo: bool = False) -> int:
 
         result = anonymize(result)
     if a.baseline:
-        known = {f.get("fingerprint") for f in json.loads(Path(a.baseline).read_text(encoding="utf-8")).get("findings", [])}
+        from .analyze import fingerprint_dict
+
+        base = _load_report(a.baseline, "--baseline")
+        if base is None:
+            return 2
+        known = {fingerprint_dict(f) for f in base.get("findings", [])}
         for f in result.findings:
             f.suppressed = f.fingerprint in known
     if a.format == "text":
@@ -98,6 +103,22 @@ def _emit(result, a, demo: bool = False) -> int:
     return code
 
 
+def _load_report(path: str, what: str) -> dict | None:
+    """Read a JSON report, or explain on stderr why it can't be used."""
+    try:
+        d = json.loads(Path(path).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        print(f"agent-blast-radius: {what} file not found: {path}", file=sys.stderr)
+        return None
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        print(f"agent-blast-radius: {what} is not a JSON report ({e.__class__.__name__}): {path}", file=sys.stderr)
+        return None
+    if not isinstance(d, dict) or "findings" not in d:
+        print(f"agent-blast-radius: {what} is not a report from --format json or --json FILE: {path}", file=sys.stderr)
+        return None
+    return d
+
+
 def diff_main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(prog="silex-blast-radius diff",
                                 description="Compare two JSON reports (from --format json or --json FILE): what reach was added or removed.")
@@ -106,8 +127,9 @@ def diff_main(argv: list[str]) -> int:
     p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
     p.add_argument("--fail-on", choices=["low", "medium", "high"], help="exit 1 if a new finding is at or above this severity")
     a = p.parse_args(argv)
-    old = json.loads(Path(a.old).read_text(encoding="utf-8"))
-    new = json.loads(Path(a.new).read_text(encoding="utf-8"))
+    old, new = _load_report(a.old, "OLD"), _load_report(a.new, "NEW")
+    if old is None or new is None:
+        return 2
     d = report.diff(old, new)
     if a.format == "json":
         print(json.dumps(d, indent=2))

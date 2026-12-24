@@ -46,8 +46,11 @@ class Scanner:
 
     # ---------- helpers ----------
     def rel(self, p: Path) -> str:
+        if p in self.managed:
+            # Same label on every OS, so fingerprints match across machines.
+            return "(managed) managed-settings.json"
         try:
-            return "./" + str(p.resolve().relative_to(self.project.resolve()))
+            return "./" + p.resolve().relative_to(self.project.resolve()).as_posix()
         except ValueError:
             return pretty(p, self.home)
 
@@ -101,7 +104,7 @@ class Scanner:
             src = Source(file, key)
             url = cfg.get("url") or cfg.get("serverUrl") or cfg.get("httpUrl") or ""
             if url:
-                transport = cfg.get("type") or cfg.get("transport") or ("sse" if "sse" in url else "http")
+                transport = cfg.get("type") or cfg.get("transport") or ("sse" if _is_sse_url(url) else "http")
                 target = url
             else:
                 transport = "stdio"
@@ -127,7 +130,7 @@ class Scanner:
                     near = catalog.lookalike(pkg)
                     if near:
                         self.lookalikes.append((agent, pkg, near, src))
-            elif transport == "sse" or url.rstrip("/").endswith("/sse"):
+            elif transport == "sse" or _is_sse_url(url):
                 self.sse.append((agent, name, src))
             gated = gated_fn(name)
             if ident:
@@ -456,6 +459,12 @@ class Scanner:
 
 def scan(home: Path, project: Path, managed: list[Path] | None = None) -> Scan:
     return Scanner(home.expanduser(), project, managed).run()
+
+
+def _is_sse_url(url: str) -> bool:
+    """An SSE endpoint conventionally ends its path in /sse (not just any URL containing 'sse')."""
+    path = url.split("?", 1)[0].split("#", 1)[0].rstrip("/")
+    return path.lower().endswith("/sse")
 
 
 def _packages(cmdline: str) -> list[str]:

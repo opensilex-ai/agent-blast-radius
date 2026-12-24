@@ -47,7 +47,14 @@ def sarif(scan: Scan) -> str:
                     "logicalLocations": [{"fullyQualifiedName": ev.key}],
                 })
         if not locs:
-            locs = [{"logicalLocations": [{"fullyQualifiedName": f"{ev.file} :: {ev.key}"} for ev in f.evidence]}]
+            # GitHub code scanning needs a file in the repository. When the evidence lives outside it
+            # (~/.claude.json, a documented default), point at the first project config the scan read.
+            logical = [{"fullyQualifiedName": f"{ev.file} :: {ev.key}"} for ev in f.evidence]
+            anchor = next((p[2:] for p in scan.files_read if p.startswith("./")), None)
+            loc = {"logicalLocations": logical}
+            if anchor:
+                loc["physicalLocation"] = {"artifactLocation": {"uri": anchor, "uriBaseId": "%SRCROOT%"}}
+            locs = [loc]
         r = {
             "ruleId": f.id,
             "level": LEVEL[f.severity],
@@ -112,8 +119,10 @@ def _grants(d: dict) -> dict[tuple, dict]:
 
 def diff(old: dict, new: dict) -> dict:
     og, ng = _grants(old), _grants(new)
-    of = {f.get("fingerprint"): f for f in old.get("findings", [])}
-    nf = {f.get("fingerprint"): f for f in new.get("findings", [])}
+    from .analyze import fingerprint_dict
+
+    of = {fingerprint_dict(f): f for f in old.get("findings", [])}
+    nf = {fingerprint_dict(f): f for f in new.get("findings", [])}
     return {
         "score": [old.get("summary", {}).get("score"), new.get("summary", {}).get("score")],
         "grants_added": [ng[k] for k in ng if k not in og],
