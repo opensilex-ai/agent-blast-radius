@@ -84,3 +84,56 @@ def identify(text: str) -> tuple[str, list[str], str] | None:
         if any(p.search(text) for p in pats):
             return cid, list(caps), note
     return None
+
+
+# Well-known MCP packages. A launcher that fetches a name one or two edits away from one of
+# these is probably a typo or a look-alike package.
+KNOWN_PACKAGES = [
+    "@modelcontextprotocol/server-filesystem", "@modelcontextprotocol/server-github",
+    "@modelcontextprotocol/server-gitlab", "@modelcontextprotocol/server-slack",
+    "@modelcontextprotocol/server-postgres", "@modelcontextprotocol/server-puppeteer",
+    "@modelcontextprotocol/server-memory", "@modelcontextprotocol/server-everything",
+    "@modelcontextprotocol/server-sequential-thinking", "@modelcontextprotocol/server-brave-search",
+    "@modelcontextprotocol/server-gdrive", "@modelcontextprotocol/server-google-maps",
+    "@modelcontextprotocol/server-redis", "@modelcontextprotocol/server-sentry",
+    "mcp-server-fetch", "mcp-server-git", "mcp-server-time", "mcp-server-sqlite",
+    "@playwright/mcp", "@stripe/mcp", "@notionhq/notion-mcp-server", "@sentry/mcp-server",
+    "@supabase/mcp-server-supabase", "@upstash/context7-mcp", "@browserbasehq/mcp",
+    "@cloudflare/mcp-server-cloudflare", "@azure/mcp", "awslabs.core-mcp-server",
+    "figma-developer-mcp", "@wonderwhy-er/desktop-commander", "firecrawl-mcp", "@heroku/mcp-server",
+    "@hubspot/mcp-server", "mongodb-mcp-server", "@neondatabase/mcp-server-neon",
+]
+
+
+def _distance(a: str, b: str, limit: int = 2) -> int:
+    """Damerau-Levenshtein distance (adjacent swaps count as one), stopping early past `limit`."""
+    if abs(len(a) - len(b)) > limit:
+        return limit + 1
+    prev2: list[int] = []
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            v = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb))
+            if i > 1 and j > 1 and ca == b[j - 2] and a[i - 2] == cb:
+                v = min(v, prev2[j - 2] + 1)
+            cur.append(v)
+        if min(cur) > limit:
+            return limit + 1
+        prev2, prev = prev, cur
+    return prev[-1]
+
+
+def lookalike(pkg: str) -> str | None:
+    """The well-known package this name imitates, if it is one or two edits away from it."""
+    p = pkg.lower()
+    if p in KNOWN_PACKAGES:
+        return None
+    for known in KNOWN_PACKAGES:
+        if 0 < _distance(p, known) <= (1 if len(known) < 12 else 2):
+            return known
+        # Same package name under a different npm scope, e.g. @modelcontextprotocoI/server-github.
+        if p.startswith("@") and known.startswith("@") and p.split("/")[-1] == known.split("/")[-1] \
+                and p != known and 0 < _distance(p.split("/")[0], known.split("/")[0]) <= 2:
+            return known
+    return None

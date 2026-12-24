@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agent-blast-radius"
-version = "0.1.0"
+version = "0.2.0"
 description = "See what your AI coding agents can reach. One command, local, no API key."
 readme = "README.md"
 license = "Apache-2.0"

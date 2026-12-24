@@ -94,6 +94,10 @@ uvx agent-blast-radius --share --badge
 | [ABR007](docs/findings.md#abr007) | low | An MCP server runs whatever version was published last (`npx -y pkg`, unpinned) |
 | [ABR008](docs/findings.md#abr008) | low | An MCP server is not in the catalog, so its reach is unknown |
 | [ABR009](docs/findings.md#abr009) | medium | Credential files (`.env`, `~/.ssh`, `~/.aws/credentials`, ...) are readable without approval |
+| [ABR010](docs/findings.md#abr010) | high/medium | A Claude Code hook runs a command automatically (high if it talks to the network) |
+| [ABR011](docs/findings.md#abr011) | medium | `enableAllProjectMcpServers`: any cloned repo's `.mcp.json` servers start without asking |
+| [ABR012](docs/findings.md#abr012) | high | An MCP package name looks like a well-known one (`mcp-server-fecth`) |
+| [ABR013](docs/findings.md#abr013) | low | An MCP server uses the deprecated SSE transport |
 
 Each finding comes with the smallest config change that removes it. See [docs/findings.md](docs/findings.md).
 
@@ -111,14 +115,33 @@ jobs:
       - uses: actions/checkout@v4
       - uses: opensilex-ai/agent-blast-radius@v0
         with:
-          fail-on: high
+          fail-on: high        # or max-score: 40
+          sarif: true          # findings in the Security tab (needs security-events: write)
+```
+
+The job summary shows the score, every grant and every finding. The action's `score` output is there if you want to post it.
+
+Already have findings you accept? Save a report once and only new ones will fail:
+
+```bash
+agent-blast-radius --json .agent-blast-radius.json --no-files   # commit this file
+agent-blast-radius --baseline .agent-blast-radius.json --fail-on high
+```
+
+And to see what a change does to reach, compare two reports:
+
+```bash
+agent-blast-radius diff before.json after.json --format markdown
+# Blast radius score: 16 → 27 (+11)
+# New grants (5): claude-code · Run shell commands via built-in (no approval): any command while /release runs ...
+# New findings (9): HIGH ABR010 [claude-code] A PostToolUse hook runs a command automatically and talks to the network ...
 ```
 
 Or as a [pre-commit](https://pre-commit.com) hook:
 
 ```yaml
 - repo: https://github.com/opensilex-ai/agent-blast-radius
-  rev: v0.1.0
+  rev: v0.2.0
   hooks:
     - id: agent-blast-radius
 ```
@@ -131,7 +154,7 @@ Copy [`skills/agent-blast-radius/SKILL.md`](skills/agent-blast-radius/SKILL.md) 
 
 | Agent | Files read |
 |---|---|
-| Claude Code | `~/.claude.json`, `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json`, `.mcp.json` |
+| Claude Code | `~/.claude.json`, `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json`, `.mcp.json`, org-managed settings, hooks, `allowed-tools` in slash commands and skills |
 | Codex CLI | `~/.codex/config.toml` |
 | Cursor | `~/.cursor/mcp.json`, `.cursor/mcp.json` |
 | Gemini CLI | `~/.gemini/settings.json`, `.gemini/settings.json` |
@@ -151,11 +174,13 @@ It also checks whether common credential files exist (`.env`, `~/.ssh`, `~/.aws/
 
 ```
 agent-blast-radius [PROJECT] [--home DIR] [--demo] [--share] [--badge]
-                   [--format text|json|svg|html|mermaid|badge] [--out DIR] [--no-files]
-                   [--fail-on low|medium|high]
+                   [--format text|json|svg|html|mermaid|badge|sarif|markdown] [--out DIR] [--no-files]
+                   [--json FILE] [--sarif FILE] [--markdown FILE]
+                   [--baseline FILE] [--fail-on low|medium|high] [--max-score N]
+agent-blast-radius diff OLD.json NEW.json [--format text|markdown|json] [--fail-on low|medium|high]
 ```
 
-`--format json` follows [`schema/blast-radius.schema.json`](schema/blast-radius.schema.json). `--format mermaid` pastes straight into a GitHub comment.
+`--format json` follows [`schema/blast-radius.schema.json`](schema/blast-radius.schema.json). `--format sarif` is SARIF 2.1.0 for GitHub code scanning. `--format markdown` and `--format mermaid` paste straight into a GitHub comment.
 
 ## How the score works
 
