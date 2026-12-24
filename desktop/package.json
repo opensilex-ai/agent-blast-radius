@@ -1,0 +1,18 @@
+{
+  "name": "agent-blast-radius-desktop",
+  "version": "0.0.1",
+  "private": true,
+  "description": "A frog in your menu bar that watches what your AI agents can reach.",
+  "main": "main.js",
+  "license": "Apache-2.0",
+  "scripts": {
+    "start": "electron .",
+    "demo": "electron . --demo",
+    "test": "node --test test/*.test.js",
+    "screenshots": "electron . --demo --shots screenshots",
+    "preview": "node scripts/build-preview.js"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2"
+  }
+}
