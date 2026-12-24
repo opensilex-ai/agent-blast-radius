@@ -50,7 +50,7 @@ class Scanner:
             # Same label on every OS, so fingerprints match across machines.
             return "(managed) managed-settings.json"
         try:
-            return "./" + str(p.resolve().relative_to(self.project.resolve()))
+            return "./" + p.resolve().relative_to(self.project.resolve()).as_posix()
         except ValueError:
             return pretty(p, self.home)
 

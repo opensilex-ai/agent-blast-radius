@@ -15,4 +15,4 @@ body:
     attributes: {label: Redacted example config, render: json}
   - type: textarea
     id: approvals
-    attributes: {label: How does it decide when to ask the user? Link to docs if you can.}
+    attributes: {label: "How does it decide when to ask the user? Link to docs if you can."}

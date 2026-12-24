@@ -85,6 +85,6 @@ def is_env_reference(value: str) -> bool:
 
 def pretty(path: Path, home: Path) -> str:
     try:
-        return "~/" + str(path.resolve().relative_to(home.resolve()))
+        return "~/" + path.resolve().relative_to(home.resolve()).as_posix()
     except ValueError:
-        return str(path)
+        return path.as_posix()

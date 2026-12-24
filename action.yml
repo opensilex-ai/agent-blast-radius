@@ -18,7 +18,7 @@ inputs:
     description: Path to a JSON report from an earlier run; findings in it are hidden and don't fail the build.
     default: ""
   sarif:
-    description: Upload results to GitHub code scanning (needs `security-events: write`).
+    description: "Upload results to GitHub code scanning (needs security-events: write)."
     default: "false"
   version:
     description: agent-blast-radius version to install from PyPI. Empty to use the action's own copy.
