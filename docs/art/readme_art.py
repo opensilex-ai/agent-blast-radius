@@ -49,43 +49,37 @@ from agent_blast_radius.scan import scan  # noqa: E402
 E = html.escape
 GLYPHS = json.loads((ART / "glyphs.json").read_text(encoding="utf-8"))
 
-# Silex's colours, from its Jelly UI Kit. White or near-white ground, violet and blue for the brand, red
-# for high risk only. The kit is made for a light ground; the dark set keeps its hues, deeper.
+# Silex's colours. White ground with a lavender light at the top, violet and blue for the brand, red for
+# high risk only. The dark set keeps the hues.
 THEMES = {
-    "light": dict(bg="#FFFFFF", ink="#2D2B37", label="#373344", body="#514A61", mute="#6C687A", hair="#E8E5EE", line="#EDEAF1", soft="#F7F5FA", slot="#F5F3F9", track="#EFEDF2",
-                  desk="#F1EFFC", ring="#CFCADB", arrow="#747087", outer="#FCFBFF", halo="#E9E0FB", halo_o=.4, never="#624A9F", asks="#9DA8BE",
-                  risk="#922E41", score="#9F3B50", risk_mark="#CD6B78", risk_fill="#FCEBED", warn="#72531D", warn_mark="#D5AE56", good="#2C6952", beam="#75B79D"),
+    "light": dict(bg="#FFFFFF", ink="#1F1D33", label="#25223A", body="#4A4466", mute="#5D577A", hair="#DFDAF2", line="#E7E5F2", soft="#F7F5FD", slot="#F3F1FB", track="#EAE6F5",
+                  desk="#EEEAFD", ring="#CBC5E0", arrow="#605880", outer="#FEFDFF", halo="#EFE9FD", halo_o=1, never="#5B3FA8", asks="#9DA8BE",
+                  risk="#8E1230", score="#A02843", number="#262244", risk_mark="#F47576", risk_fill="#FDEDF1", warn="#6B3F04", warn_mark="#F5BE62", good="#0A5238", beam="#6FD3B4"),
     "dark": dict(bg="#0D1117", ink="#F1EFF6", label="#E4E0EC", body="#B6B0C4", mute="#A09AB0", hair="#2C2A38", line="#252332", soft="#171622", slot="#1A1926", track="#272536",
-                 desk="#151422", ring="#444056", arrow="#8A859A", outer="#11111C", halo="#7D5FD0", halo_o=.2, never="#BBA6EC", asks="#5B5670",
-                 risk="#E58F9A", score="#E58F9A", risk_mark="#CD6B78", risk_fill="#2B1A20", warn="#E3BF72", warn_mark="#D5AE56", good="#8FCFB4", beam="#75B79D"),
+                 desk="#151422", ring="#444056", arrow="#8A859A", outer="#11111C", halo="#7D5FD0", halo_o=.24, never="#BBA6EC", asks="#5B5670",
+                 risk="#F598A6", score="#F598A6", number="#F1EFF6", risk_mark="#F47576", risk_fill="#2B1A24", warn="#F0C67E", warn_mark="#F5BE62", good="#93DFC4", beam="#6FD3B4"),
 }
-# The material of a block: four neighbouring stops from upper left to lower right, then the words on it,
-# its border and its shadow. One block per answer to "does it ask?", red for high risk, and tints for
-# buttons and badges.
-GEL = {
-    "light": {
-        "free": (("#FFF3EA", "#FAD9C1", "#F2B99C", "#F9D9D2"), "#7A4526", "#E6AB8D", "#C58257"),
-        "some": (("#FFF8E9", "#F8E9C8", "#EFCF99", "#F8E5CA"), "#72531D", "#DAB67F", "#BE9556"),
-        "asks": (("#F0FBF4", "#D6EEE0", "#AEE0CA", "#D4EDE9"), "#285F4D", "#9BC9B8", "#5CA58B"),
-        "high": (("#FCEBED", "#F5CDD2", "#E59CA6", "#F2C6CD"), "#751F30", "#CD6B78", "#CD6B78"),
-        "violet": (("#F8F5FE", "#EBE3FB", "#D8CBF5", "#E7E3FA"), "#5B4399", "#B7A2E8", "#A68BE3"),
-        "blue": (("#F4F8FE", "#E2ECFC", "#C6D9F7", "#DDE8FB"), "#345591", "#A3BCEB", "#7D9FE0"),
-        "green": (("#F0FBF4", "#D6EEE0", "#AEE0CA", "#D4EDE9"), "#285F4D", "#9BC9B8", "#5CA58B"),
-    },
-    "dark": {
-        "free": (("#F3D3BC", "#EDBE9F", "#E3A17E", "#E9BDB0"), "#55290F", "#F2B99C", "#000000"),
-        "some": (("#F1DEB4", "#EACF96", "#DDB76F", "#E6CD9E"), "#4D360C", "#EFCF99", "#000000"),
-        "asks": (("#CDE9DA", "#B3DAC8", "#8CC7AE", "#B4D8D2"), "#153F30", "#AEE0CA", "#000000"),
-        "high": (("#EFC0C6", "#E39EA8", "#CF7483", "#DE9CA7"), "#4F111E", "#E58F9A", "#000000"),
-        "violet": (("#30274A", "#3A2F5B", "#483A72", "#38335C"), "#DCCFF8", "#A68BE3", "#000000"),
-        "blue": (("#22304C", "#293B5E", "#324A77", "#293E61"), "#CBDCF9", "#7D9FE0", "#000000"),
-        "green": (("#203F35", "#27503F", "#2F6250", "#274F4E"), "#C8EFDD", "#75B79D", "#000000"),
-    },
+# The material: a pearl sheen. Each block runs through these stops from its upper left to its lower
+# right, a lilac corner, a cream band, the hue, then a cooler end. One block per answer to "does it
+# ask?", red for high risk, and tints for buttons and badges. Then the words on it and its border.
+AT = (.05, .13, .19, .27, .35, .45, .56, .67, .76, .86, 1)
+PEARL = {
+    "free": ("#F4DEFA", "#F9EAF5", "#FEF4E9", "#FEE5CD", "#FDDAC6", "#FAD0C6", "#FCCCC0", "#F9BFB5", "#F7BFBC", "#F4C5D0", "#F9D8DC"),
+    "some": ("#F0E1F5", "#F8F0EA", "#FEF8DC", "#FEEDC2", "#FDE5B9", "#FCE2B8", "#FEE5B8", "#FEDAA4", "#FED5A2", "#FED9BD", "#FEE4CE"),
+    "asks": ("#E6E9FD", "#E9F4FA", "#ECFBF1", "#D8F6E5", "#CBF1E2", "#C6EEE6", "#BEEDDE", "#B1E8D8", "#AFE7D9", "#BEE9E6", "#D3F1EC"),
+    "high": ("#F1DDFB", "#F8E6F4", "#FDEBEA", "#FCD6D8", "#FABFC6", "#F7A9B4", "#F594A2", "#F1859A", "#EE8FAA", "#EDA9C6", "#F3C6DA"),
+    "violet": ("#E6E6FE", "#EFEDFE", "#F5F0FE", "#EADFFD", "#DCCDFB", "#D2C0F9", "#CDBAF8", "#C5B4F8", "#C2BCF9", "#C8CEFB", "#DADFFC"),
+    "blue": ("#EDE5FE", "#EEEEFE", "#ECF5FE", "#DDEBFE", "#CBE0FD", "#C0D8FC", "#B8D2FB", "#B0CCFA", "#B2D4F8", "#BFE2F6", "#D3EDF6"),
 }
-# Small loose pieces: the packed terminal rows and the puff.
-BITS = ("#A68BE3", "#8EAFE9", "#F2B99C", "#AEE0CA", "#8592D9", "#EFCF99")
+INK = {"free": "#6E2207", "some": "#6B3F04", "asks": "#0A5238", "high": "#560518", "violet": "#4B2F96", "blue": "#244787"}
+EDGE = {"free": "#F58F86", "some": "#F3B45C", "asks": "#62CDB0", "high": "#F0607C", "violet": "#A98BF2", "blue": "#7FA8F2"}
+# Dark mode: the same blocks, a touch dimmer. Buttons and badges turn deep instead, with pale words.
+DEEP = {"violet": (("#2B2650", "#3A2F6A", "#4C3D85", "#3B3A78"), "#E0D5FC"), "blue": (("#25294F", "#27406B", "#2F5288", "#2A5272"), "#D2E2FC"),
+        "green": (("#24304A", "#1E4A44", "#28604F", "#25565C"), "#C9F3E3")}
 # Score bars: along the bar, from the hue to a paler neighbour.
-BAR = {"high": ("#CF6B7B", "#EAA8AF"), "brand": ("#A68BE3", "#8EAFE9"), "low": ("#7FC2A7", "#AEE0CA"), "moderate": ("#DDB565", "#EFCF99")}
+BAR = {"high": ("#F47576", "#F6AAB1"), "brand": ("#AB75FA", "#80A7FA"), "low": ("#62D0AE", "#A5E8D2"), "moderate": ("#F7BC58", "#FDDD9F")}
+# Small loose pieces: the packed terminal rows and the puff.
+BITS = ("#C9A6FB", "#9DB9FB", "#FBB7A6", "#A5E8D2", "#F3B5DB", "#FDD68F")
 LABEL = {
     "shell": "Shell", "fs_write": "Write files", "fs_read": "Read files", "secrets": "Credentials", "code_host": "Code hosts",
     "messaging": "Messages", "data_store": "Databases", "docs": "Docs", "cloud": "Cloud", "payments": "Payments",
@@ -164,9 +158,9 @@ class Art:
         defs = "".join(f'<path id="{g}" d="{d}"/>' for g, d in sorted(self.used.items())) + "".join(self.images.values())
         css = "".join(self.rules) + "@media (prefers-reduced-motion:reduce){*{animation:none!important}.mo{display:none}}" if self.rules else ""
         box = (f'<rect x=".5" y=".5" width="{W - 1}" height="{H - 1}" rx="{card * .083 if card else 11.5:.1f}" fill="{"url(#outer)" if card else c["bg"]}" stroke="{c["hair"]}"/>' if frame else "")
-        if card:  # the kit's card: white, with a faint violet light at the top, `card` pixels deep
+        if card:  # the card: white, with a faint violet light at the top, `card` pixels deep
             defs += (f'<linearGradient id="outer" x2="1" y2="1"><stop offset=".72" stop-color="{c["bg"]}"/><stop offset="1" stop-color="{c["outer"]}"/></linearGradient>'
-                     f'<radialGradient id="halo" cx=".74" cy=".03" r=".72"><stop stop-color="{c["halo"]}" stop-opacity="{c["halo_o"]}"/><stop offset="1" stop-color="{c["halo"]}" stop-opacity="0"/></radialGradient>')
+                     f'<radialGradient id="halo" cx=".68" cy="0" r=".95"><stop stop-color="{c["halo"]}" stop-opacity="{c["halo_o"]}"/><stop offset=".4" stop-color="{c["halo"]}" stop-opacity="{c["halo_o"] * .5:.2f}"/><stop offset="1" stop-color="{c["halo"]}" stop-opacity="0"/></radialGradient>')
             box += f'<rect x="1" y="1" width="{W - 2}" height="{card}" rx="{card * .083 - .5:.1f}" fill="url(#halo)"/>'
         return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img">'
                 f"<title>{E(self.title)}</title>" + (f"<style>{css}</style>" if css else "") + f"<defs>{defs}</defs>{box}"
@@ -275,42 +269,46 @@ def piece(a: float, b: float, r: float, R: float, gap: float, corner: float) -> 
 
 
 class Gel:
-    """The material: a soft gradient between neighbouring hues, a white glow at the upper left, a faint
-    reflection at the lower right and a thin border. Solid under the words, so they stay readable."""
+    """The material, drawn. The colour runs in one slanted gradient, as the light does on pearl, with a
+    thin border of the same hue and a pale line inside it. It is solid, so the words stay readable."""
 
     def __init__(self, art: Art):
         self.a, self.light, self.o = art, art.c["bg"] == "#FFFFFF", []
-        self.kinds = GEL["light" if self.light else "dark"]
+
+    def stops(self, kind: str) -> list[tuple[float, str]]:
+        kind = "asks" if kind == "green" and self.light else kind
+        if not self.light and kind in DEEP:
+            return list(zip((0, .35, .75, 1), DEEP[kind][0]))
+        return list(zip(AT, PEARL[kind] if self.light else (mix(s, "#0D1117", .05) for s in PEARL[kind])))
 
     def ink(self, kind: str) -> str:
-        return self.kinds[kind][1]
+        return DEEP[kind][1] if not self.light and kind in DEEP else INK["asks" if kind == "green" else kind]
+
+    def edge(self, kind: str) -> str:
+        return EDGE["asks" if kind == "green" else kind]
 
     def fill(self, kind: str) -> str:
         if f"g-{kind}" not in self.a.images:
-            stops = "".join(f'<stop offset="{o}" stop-color="{s}"/>' for o, s in zip((0, .32, .77, 1), self.kinds[kind][0]))
-            self.a.images[f"g-{kind}"] = f'<linearGradient id="g-{kind}" x1=".12" y1="0" x2=".92" y2="1">{stops}</linearGradient>'
-            k = 1 if self.light else .4
-            w = lambda o, a: f'<stop offset="{o}" stop-color="#fff" stop-opacity="{a * k:.3g}"/>'  # noqa: E731
-            self.a.images["glow"] = f'<radialGradient id="glow" cx=".19" cy=".1" r=".88">{w(0, .66)}{w(.42, .14)}{w(1, 0)}</radialGradient>'
-            self.a.images["refl"] = f'<radialGradient id="refl" cx=".85" cy="1" r=".78">{w(0, .22)}{w(1, 0)}</radialGradient>'
+            stops = "".join(f'<stop offset="{o}" stop-color="{s}"/>' for o, s in self.stops(kind))
+            self.a.images[f"g-{kind}"] = f'<linearGradient id="g-{kind}" x1="0" y1="0" x2="1.16" y2=".76">{stops}</linearGradient>'
         return f"url(#g-{kind})"
 
     def slice(self, a: float, b: float, r: float, R: float, kind: str, motion: str = "") -> None:
         """A piece of the wheel."""
-        d = piece(a, b, r, R, 2.6, 4)
-        self.o.append(f'<g {motion}><path d="{d}" fill="{self.fill(kind)}" stroke="{self.kinds[kind][2]}" stroke-opacity=".6" stroke-width=".9"/>'
-                      + (f'<path d="{d}" fill="url(#glow)"/>' if (b - a) * R > 20 else "") + "</g>")
+        inner = (f'<path d="{piece(a, b, r + 1.3, R - 1.3, 5.2, 3)}" fill="none" stroke="#fff" stroke-opacity="{.55 if self.light else .3}" stroke-width=".9"/>' if (b - a) * R > 20 else "")
+        self.o.append(f'<g {motion}><path d="{piece(a, b, r, R, 2.6, 4)}" fill="{self.fill(kind)}" stroke="{self.edge(kind)}" stroke-opacity="{.5 if self.light else .3}" stroke-width=".9"/>{inner}</g>')
 
     def box(self, x: float, y: float, w: float, h: float, rx: float, kind: str, motion: str = "", shadow: bool = False) -> str:
         """A label. The shadow is a shape of its own, so the browser never blurs the label with it."""
-        fill, (_stops, _ink, edge, dark) = self.fill(kind), self.kinds[kind]
+        fill, edge = self.fill(kind), self.edge(kind)
         at = lambda i: f'x="{x + i:.1f}" y="{y + i:.1f}" width="{w - 2 * i:.1f}" height="{h - 2 * i:.1f}" rx="{rx - i:.1f}"'  # noqa: E731
         under = ""
         if shadow:
-            self.a.images["blur"] = '<filter id="blur" x="-.1" y="-.5" width="1.2" height="2"><feGaussianBlur stdDeviation="3"/></filter>'
-            under = f'<rect x="{x:.1f}" y="{y + 2:.1f}" width="{w:.1f}" height="{h}" rx="{rx}" fill="{dark}" fill-opacity="{.14 if self.light else .35}" filter="url(#blur)"/>'
-        return (f'<g {motion}>{under}<rect {at(0)} fill="{fill}" stroke="{edge}" stroke-opacity="{.45 if self.light else .34}" stroke-width=".9"/><rect {at(1)} fill="url(#glow)"/><rect {at(1)} fill="url(#refl)"/>'
-                f'<path d="M{x + rx + 1:.1f} {y + 1.6:.1f}H{x + w - rx - 1:.1f}" stroke="#fff" stroke-opacity="{.72 if self.light else .4}" stroke-width=".9" stroke-linecap="round"/></g>')
+            self.a.images["blur"] = '<filter id="blur" x="-.1" y="-.5" width="1.2" height="2"><feGaussianBlur stdDeviation="3.2"/></filter>'
+            under = f'<rect x="{x + 2:.1f}" y="{y + 3:.1f}" width="{w - 4:.1f}" height="{h}" rx="{rx}" fill="{edge if self.light else "#000"}" fill-opacity="{.16 if self.light else .35}" filter="url(#blur)"/>'
+        return (f'<g {motion}>{under}<rect {at(0)} fill="{fill}" stroke="{edge}" stroke-opacity="{.24 if self.light else .3}" stroke-width=".9"/>'
+                f'<rect {at(1.3)} fill="none" stroke="#fff" stroke-opacity="{.3 if self.light else .2}" stroke-width=".9"/>'
+                f'<path d="M{x + rx + 1:.1f} {y + 1.4:.1f}H{x + w - rx - 1:.1f}" stroke="#fff" stroke-opacity="{.75 if self.light else .35}" stroke-width="1" stroke-linecap="round"/></g>')
 
     def bar(self, x: float, y: float, w: float, h: float, kind: str, motion: str = "") -> str:
         """The filled part of a score bar."""
@@ -325,6 +323,11 @@ def factors(result) -> dict[str, float]:
     for e in result.edges:
         out[e.capability] = max(out[e.capability], _factor(e))
     return out
+
+
+def mix(a: str, b: str, t: float) -> str:
+    """Colour a with a share t of colour b."""
+    return "#" + "".join(f"{round(int(a[i:i + 2], 16) * (1 - t) + int(b[i:i + 2], 16) * t):02X}" for i in (1, 3, 5))
 
 
 def data():
@@ -533,8 +536,8 @@ def compare(d, theme: str, narrow: bool) -> str:
         A = Art(360, 520, theme, title)
         cols, w, big, fs, ph, left, right = (18, 192), 150, 54, 13.5, 36, 18, 342
         y_name, y_num, y_bar, y_find, y_line, row0, step = 34, 85, 101, 128, 150, 180, 70
-    else:  # the kit's own drawing, without its outer margin
-        A = Art(1044, 564, theme, title)
+    else:  # the design's own layout
+        A = Art(1072, 564, theme, title)
         cols, w, big, fs, ph, left, right = (311, 694), 312, 68, 16.3, 43, 38, 1006
         y_name, y_num, y_bar, y_find, y_line, row0, step = 40, 105, 125, 160, 193, 218, 62
     c = A.c
@@ -556,7 +559,7 @@ def compare(d, theme: str, narrow: bool) -> str:
     for x, name, s in zip(cols, ("Before", "After"), (sy, sh)):
         n = s["findings"]["high"]
         over.append(A.text(x, y_name, name, 13.5 if narrow else 15.5, c["mute"]))
-        over.append(A.text(x - 1, y_num, str(s["score"]), big, c["score"] if n else c["label"], "h", track=-.044))
+        over.append(A.text(x - 1, y_num, str(s["score"]), big, c["score"] if n else c["number"], "h", track=-.044))
         over.append(A.text(x + (74 if narrow else 94), y_num - (1 if narrow else 2), "/ 100", 13.5 if narrow else 17, c["mute"]))
         under.append(f'<rect x="{x}" y="{y_bar}" width="{w}" height="9" rx="4.5" fill="{c["track"]}"/>' + gel.bar(x, y_bar, w * s["score"] / 100, 9, "high" if n else "brand"))
         over.append(A.text(x, y_find, f"{n} high-risk findings", 13.5 if narrow else 16, c["risk"] if n else c["good"], "h"))
@@ -566,7 +569,7 @@ def compare(d, theme: str, narrow: bool) -> str:
     for i, k in enumerate(changed):
         ry = row0 + step * i
         py = ry + 9 if narrow else ry
-        over.append(A.text(left, ry, LABEL[k], 14.5, c["label"], "m") if narrow else A.text(left, ry + 28, LABEL[k], 18, c["label"], "m"))
+        over.append(A.text(left, ry, LABEL[k], 14.5, c["label"], "m") if narrow else A.text(left, ry + 28, LABEL[k], 18, c["label"], "r"))
         for j, (x, (kind, text)) in enumerate(zip(cols, words[k])):
             under.append(gel.box(x, py, w, ph, 9, kind, f'class="p" style="animation-delay:{.2 + .12 * i:.2f}s"' if j else "", shadow=True))
             over.append(A.text(x + w / 2, py + ph / 2 + fs * .36, text, fs - (.8 if narrow else 0), gel.ink(kind), "h", "middle"))
@@ -575,7 +578,7 @@ def compare(d, theme: str, narrow: bool) -> str:
     ny = 462 if narrow else 475
     over.append(f'<path d="M{left} {ny}H{right}" stroke="{c["line"]}"/>')
     ny, gap, ns = (ny + 23, 20, 13) if narrow else (ny + 37, 22, 15)
-    over += [A.text(left, ny, f"The other {same} kinds of access did not change.", ns, c["mute"]), A.text(left, ny + gap, f"{free} of {total} can still run without asking.", ns, c["body"], "m")]
+    over += [A.text(left, ny, f"The other {same} kinds of access did not change.", ns, c["mute"]), A.text(left, ny + gap, f"{free} of {total} can still run without asking.", ns, c["ink"], "r")]
     A.add(*under, *over)
     return A.svg(card=150 if narrow else 204)
 
@@ -764,7 +767,7 @@ def terminal(A: Art, d, narrow: bool) -> tuple:
     c, cw = A.c, size * .6
     cols = int((A.W - 2 * pad) / cw)
     grants = {f"  {t}" for t in ("limited", "asks first", "no approval")}
-    say = {"no approval": Gel(A).ink("free"), "limited": Gel(A).ink("some"), "asks first": Gel(A).ink("asks")} if c["bg"] == "#FFFFFF" else {"no approval": "#F2B99C", "limited": "#EFCF99", "asks first": "#AEE0CA"}
+    say = {"no approval": Gel(A).ink("free"), "limited": Gel(A).ink("some"), "asks first": Gel(A).ink("asks")} if c["bg"] == "#FFFFFF" else {"no approval": "#FBBBA9", "limited": "#FDD68F", "asks first": "#A5E8D2"}
     colour = {"0": c["body"], "1": c["ink"], "31": say["no approval"], "1;31": c["risk"], "33": say["limited"], "1;33": say["limited"], "90": c["mute"], "32": c["good"], "1;32": c["good"]}
     rows, src = [], []
     for i, line in enumerate(out):
@@ -1050,7 +1053,7 @@ def badge(theme: str, left: str, right: str, tint: str) -> str:
     A = Art(W, H, theme, f"{left}: {right}")
     c = A.c
     gel, x = Gel(A), 10 + wl + 8
-    A.add(f'<path d="M{x:.1f} .5H{W - 6.5}a6 6 0 0 1 6 6V{H - 6.5}a6 6 0 0 1 -6 6H{x:.1f}Z" fill="{gel.fill(tint)}"/><rect x=".5" y=".5" width="{W - 1}" height="{H - 1}" rx="6" fill="none" stroke="{gel.kinds[tint][2]}" stroke-opacity=".7"/>',
+    A.add(f'<path d="M{x:.1f} .5H{W - 6.5}a6 6 0 0 1 6 6V{H - 6.5}a6 6 0 0 1 -6 6H{x:.1f}Z" fill="{gel.fill(tint)}"/><rect x=".5" y=".5" width="{W - 1}" height="{H - 1}" rx="6" fill="none" stroke="{gel.edge(tint)}" stroke-opacity=".6"/>',
           A.text(10, 17.3, left, size, c["mute"]), A.text(x + 8, 17.3, right, size, gel.ink(tint), "s"))
     return A.svg(frame=False)
 

@@ -90,14 +90,14 @@ def test_small_text_is_readable_in_both_themes():
         pairs += [("mute", "soft"), ("ink", "soft"), ("mute", "risk_fill"), ("risk", "risk_fill"), ("mute", "outer"), ("bg", "risk")]
         for a, b in pairs:
             assert contrast(c[a], c[b]) >= 4.5, (name, a, b, round(contrast(c[a], c[b]), 2))
-        for kind, (stops, ink, _edge, _shadow) in art.GEL[name].items():  # words on labels, buttons and badges
-            assert min(contrast(ink, s) for s in stops) >= 4.5, (name, kind, [round(contrast(ink, s), 2) for s in stops])
+        gel = art.Gel(art.Art(10, 10, name, ""))
+        for kind in (*art.PEARL, "green"):  # words on labels, buttons and badges
+            assert min(contrast(gel.ink(kind), s) for _at, s in gel.stops(kind)) >= 4.5, (name, kind)
 
 
-def test_red_means_high_risk_only():
+def test_each_answer_has_its_own_colour_and_red_means_high_risk():
     art = load()
-    for kinds in art.GEL.values():
-        assert len({kinds[k][0] for k in ("free", "some", "asks", "high")}) == 4
+    assert len({art.PEARL[k] for k in ("free", "some", "asks", "high")}) == 4
     assert art.BAR["high"] != art.BAR["brand"]
 
 

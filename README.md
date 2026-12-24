@@ -220,7 +220,7 @@ Each finding comes with the smallest config change that removes it. See [docs/fi
 
 ## How the score works
 
-Each of 12 kinds of access has a weight (shell and payments highest, reading project files lowest). Unattended access counts in full, pre-approved access with a narrow scope counts half, and access that asks first counts a fifth. The sum is scaled to 0–100. In the wheel, each slice is as wide as its weight, so the filled share of the wheel is the score. Height and colour show how freely an agent can use it: apricot to the rim if it never asks, honey partway if only a narrow scope is pre-approved, short and green if it asks first. The weights are in [`model.py`](src/agent_blast_radius/model.py) and the reasoning is in [SPEC.md](SPEC.md).
+Each of 12 kinds of access has a weight (shell and payments highest, reading project files lowest). Unattended access counts in full, pre-approved access with a narrow scope counts half, and access that asks first counts a fifth. The sum is scaled to 0–100. In the wheel, each slice is as wide as its weight, so the filled share of the wheel is the score. Height and colour show how freely an agent can use it: coral to the rim if it never asks, amber partway if only a narrow scope is pre-approved, short and mint green if it asks first. The weights are in [`model.py`](src/agent_blast_radius/model.py) and the reasoning is in [SPEC.md](SPEC.md).
 
 ## Options
 
