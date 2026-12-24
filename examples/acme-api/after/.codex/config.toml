@@ -1,0 +1,9 @@
+model = "gpt-5-codex"
+approval_policy = "never"
+sandbox_mode = "workspace-write"
+
+[sandbox_workspace_write]
+network_access = false
+
+[mcp_servers.linear]
+url = "https://mcp.linear.app/mcp"
