@@ -10,29 +10,69 @@ from .model import CAPABILITIES, Scan, _factor, grade
 RED, AMBER, GREY, INK, PAPER, MUTED = "#d6336c", "#f59f00", "#adb5bd", "#212529", "#ffffff", "#868e96"
 SEV = {"high": RED, "medium": AMBER, "low": MUTED}
 
-# Graph colours. "light" is the README picture. "silex" and "silex-dark" follow the SILEX Jelly
-# UI Kit (SILEX-Jelly-Status-Tokens.css): one jelly material per answer to "does it ask?",
-# apricot for never asks ("exposed"), honey for partly open ("limited"), seafoam for asks first
-# ("safe"), each written out in words beside its kind of access; red only for high risk.
+# Graph colours. "light" is the README picture. "silex" and "silex-dark" use the SILEX pearl
+# jelly look (the before/after picture in the README): one material per answer to "does it
+# ask?", coral apricot for never asks, honey apricot for partly open, mint for asks first, each
+# with a pearl sheen and a lilac (or light blue) corner, the answer written beside each kind of
+# access; red only for high risk.
 _HUE = dict(  # name: (fill, accent, ink)
     green=("#E7F5EE", "#75B79D", "#2C6952"), amber=("#FFF5DF", "#D5AE56", "#795C1B"), red=("#FCEBED", "#CD6B78", "#922E41"),
     violet=("#F2ECFC", "#A68BE3", "#624A9F"), slate=("#F0F2F7", "#9DA8BE", "#4B5670"),
 )
-# answer: (gradient stops, text, border, shadow, line, word on dark, the words). The labels keep
-# their light jelly in dark mode too, so their dark text reads the same; only the words beside them lift.
+# One pearl jelly label per answer, layered as in the README picture: a base running from a warm
+# left to the main colour on the right, a small lilac glow in the top-left corner, a bright cream
+# band slanting down just inside it, a white sheen along the top, and a soft glow low down.
+# answer: (base stops left to right, corner, cream band, low glow and where it sits, text, border,
+#          line in the graph, word on dark, the words). The labels keep their light pearl in dark
+#          mode too, so their dark text reads the same; only the words beside them lift.
 ANSWER = {
-    "open": (("#FFF3EA", "#FAD9C1", "#F2B99C", "#F9D9D2"), "#844B2B", "#E6AB8D", "#C58257", "#E8A483", "#F2B99C", "Never asks"),
-    "limited": (("#FFF8E9", "#F8E9C8", "#EFCF99", "#F8E5CA"), "#72531D", "#DAB67F", "#BE9556", "#E0BD7C", "#EFCF99", "Partly open"),
-    "asks": (("#F0FBF4", "#D6EEE0", "#AEE0CA", "#D4EDE9"), "#285F4D", "#9BC9B8", "#5CA58B", "#8FCFB4", "#AEE0CA", "Asks first"),
+    "open": (("#FEE1C9", "#FDD3C2", "#FBC6BB", "#F8BAB1", "#F6BCB7"), "#EFD3FA", "#FFF8EF", ("#F3C6DA", "br"),
+             "#782B05", "#F2B4A8", "#F59A86", "#FDB8A8", "Never asks"),
+    "limited": (("#FEEDC2", "#FEE6B2", "#FEDDA6", "#FED39B", "#FDD3A8"), "#F2DCF6", "#FFFBE6", ("#FEDCCB", "br"),
+                "#753A00", "#F1C88F", "#F5BE6E", "#FFD69A", "Partly open"),
+    "asks": (("#D6F5E9", "#C6F0E0", "#B5EBD7", "#A6E4D3", "#B0E8D8"), "#E5E6FE", "#F3FDF6", ("#C3E5F0", "bottom"),
+             "#054C32", "#A6DECB", "#86D3B5", "#9FE3C9", "Asks first"),
 }
-GEL = ("radial-gradient(ellipse at 19% 10%,rgb(255 255 255/.66),rgb(255 255 255/.14) 42%,transparent 100%),"
-       "radial-gradient(ellipse at 85% 100%,rgb(255 255 255/.22),transparent 78%)")
+
+
+def _pearl(x: float, y: float, w: float, h: float, st: str, uid: str, rx: float = 8) -> tuple[str, str]:
+    """(defs, shapes) for one pearl jelly label; uid keeps its gradient ids apart from the others."""
+    base, corner, cream, (low, where), _txt, border = ANSWER[st][:6]
+    f = lambda v: f"{v:.1f}"
+    cx, cy = x + min(w * .15, h * 2.2), y + h / 2  # the cream band crosses here, slanting like "/"
+    stops = "".join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in zip((0, .3, .6, .85, 1), base))
+    low_g = (f'<radialGradient id="pl{uid}" gradientUnits="userSpaceOnUse" cx="{f(x + w)}" cy="{f(y + h)}" r="{f(w * .18)}" '
+             f'gradientTransform="translate({f(x + w)} {f(y + h)}) scale(1 {h * 1.1 / (w * .18):.3f}) translate({f(-x - w)} {f(-y - h)})">'
+             f'<stop stop-color="{low}" stop-opacity=".85"/><stop offset="1" stop-color="{low}" stop-opacity="0"/></radialGradient>'
+             if where == "br" else
+             f'<linearGradient id="pl{uid}" gradientUnits="userSpaceOnUse" x1="{f(x + w * .3)}" y1="{f(y + h * .5)}" x2="{f(x + w * .3 - h * .25)}" y2="{f(y + h)}">'
+             f'<stop stop-color="{low}" stop-opacity="0"/><stop offset="1" stop-color="{low}" stop-opacity=".75"/></linearGradient>')
+    defs = (f'<linearGradient id="pb{uid}" gradientUnits="userSpaceOnUse" x1="{f(x)}" y1="{f(y + h)}" x2="{f(x + w)}" y2="{f(y)}">{stops}</linearGradient>'
+            f'<radialGradient id="pc{uid}" gradientUnits="userSpaceOnUse" cx="{f(x)}" cy="{f(y)}" r="{f(w * .13)}" '
+            f'gradientTransform="translate({f(x)} {f(y)}) scale(1 {h * .75 / (w * .13):.3f}) translate({f(-x)} {f(-y)})">'
+            f'<stop stop-color="{corner}"/><stop offset=".45" stop-color="{corner}" stop-opacity=".7"/><stop offset="1" stop-color="{corner}" stop-opacity="0"/></radialGradient>'
+            f'<linearGradient id="pk{uid}" gradientUnits="userSpaceOnUse" x1="{f(cx - h * .8)}" y1="{f(cy - h * .75)}" x2="{f(cx + h * 1.6)}" y2="{f(cy + h * 1.5)}">'
+            f'<stop stop-color="{cream}" stop-opacity="0"/><stop offset=".3" stop-color="{cream}" stop-opacity=".92"/>'
+            f'<stop offset=".48" stop-color="{cream}" stop-opacity=".55"/><stop offset=".8" stop-color="{cream}" stop-opacity="0"/></linearGradient>'
+            f'<linearGradient id="ps{uid}" gradientUnits="userSpaceOnUse" x1="0" y1="{f(y)}" x2="0" y2="{f(y + h)}">'
+            f'<stop stop-color="#FFFFFF" stop-opacity=".38"/><stop offset=".42" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>' + low_g)
+    r = f'x="{f(x)}" y="{f(y)}" width="{f(w)}" height="{f(h)}" rx="{rx}"'
+    shapes = (f'<g><rect {r} fill="url(#pb{uid})"/><rect {r} fill="url(#pl{uid})"/><rect {r} fill="url(#pk{uid})"/>'
+              f'<rect {r} fill="url(#pc{uid})"/><rect {r} fill="url(#ps{uid})"/>'
+              f'<rect x="{f(x + .5)}" y="{f(y + .5)}" width="{f(w - 1)}" height="{f(h - 1)}" rx="{rx - .5}" fill="none" stroke="{border}" stroke-opacity=".55"/>'
+              f'<path d="M {f(x + rx + 1)} {f(y + 1)} H {f(x + w - rx - 1)}" stroke="#FFFFFF" stroke-opacity=".8" stroke-width=".9" stroke-linecap="round"/></g>')
+    return defs, shapes
 
 
 def _gel_css(k: str) -> str:
-    stops, ink, border, shadow = ANSWER[k][:4]
-    return (f"background-image:{GEL},linear-gradient(150deg,{stops[0]} 0%,{stops[1]} 32%,{stops[2]} 77%,{stops[3]} 100%);"
-            f"color:{ink};border:1px solid {border}57;box-shadow:inset 0 1px 0 rgb(255 255 255/.72),0 2px 6px {shadow}1F")
+    base, corner, cream, (low, where), ink, border = ANSWER[k][:6]
+    lowc = (f"radial-gradient(ellipse 18% 110% at 100% 100%,{low}D9,transparent 100%)" if where == "br"
+            else f"linear-gradient(170deg,transparent 50%,{low}BF)")
+    return (f"background-image:radial-gradient(ellipse 13% 75% at 0% 0%,{corner},{corner}B3 45%,transparent 100%),"
+            f"linear-gradient(180deg,rgb(255 255 255/.38),transparent 42%),"
+            f"linear-gradient(125deg,transparent 2%,{cream}EB 16%,{cream}8C 26%,transparent 44%),{lowc},"
+            f"linear-gradient(75deg,{base[0]} 0%,{base[1]} 30%,{base[2]} 60%,{base[3]} 85%,{base[4]} 100%);"
+            f"color:{ink};border:1px solid {border}8C;box-shadow:inset 0 1px 0 rgb(255 255 255/.8)")
 
 
 def _mix(a: str, b: str, t: float) -> str:
@@ -51,7 +91,7 @@ def _silex(dark: bool) -> dict:
                 agent_fill="#2A3142" if dark else "#2B3245", agent_stroke=None, agent_text="#E8ECF4" if dark else "#FFFFFF",
                 via_fill="#1C2230" if dark else "#F7F8FB", via_stroke="#2A3142" if dark else "#E4E8F0",
                 open_fill=None, limited_fill=None, asks_fill=None, asks_stroke=None, grid=None, dark=dark,
-                answer={k: (stops, line, txt, dk if dark else txt, words, border, shadow) for k, (stops, txt, border, shadow, line, dk, words) in ANSWER.items()})
+                answer={k: (line, txt, dk if dark else txt, words) for k, (_b, _c, _k, _l, txt, _bd, line, dk, words) in ANSWER.items()})
 
 
 THEMES = {
@@ -180,7 +220,7 @@ def svg(scan: Scan, theme: str = "light") -> str:
           f'<text x="{W-88}" y="60" font-size="44" font-weight="800" fill="{score_col}" text-anchor="end">{s["score"]}</text>',
           f'<text x="{W-40}" y="60" font-size="20" fill="{MUTED}" text-anchor="end">/100</text>',
           f'<text x="{W-40}" y="86" font-size="13" fill="{MUTED}" text-anchor="end">blast radius score · {grade(s["score"])}</text>',
-          f'<text x="40" y="96" font-size="19" fill="{INK}"><tspan font-weight="700" fill="{ANS and ANS["open"][3] or RED}">{s["capabilities_without_approval"]}</tspan> of {len(CAPABILITIES)} kinds of access {"never ask you" if ANS else "without asking you"} · '
+          f'<text x="40" y="96" font-size="19" fill="{INK}"><tspan font-weight="700" fill="{ANS and ANS["open"][2] or RED}">{s["capabilities_without_approval"]}</tspan> of {len(CAPABILITIES)} kinds of access {"never ask you" if ANS else "without asking you"} · '
           f'{s["capabilities_reached"]} reachable · {_n(s["agents"], "agent")} · {_n(s["mcp_servers"], "MCP server")}</text>',
           f'<text x="40" y="124" font-size="13" fill="{MUTED}">Every line traces to a config file and key. Generated locally by agent-blast-radius.</text>']
     # links
@@ -193,7 +233,7 @@ def svg(scan: Scan, theme: str = "light") -> str:
         x1, y1, x2, y2 = x_via + wv, yv[(ag, via)], x_cap, yc[cap]
         mx = (x1 + x2) / 2
         if ANS:  # the line takes the colour of the answer at its end
-            col = ANS[st][1]
+            col = ANS[st][0]
             style = f'stroke="{col}" stroke-width="{2.4 if st == "open" else 1.8}"' + ('' if st != "asks" else ' stroke-dasharray="5 4"')
             o.append(f'<path d="M{x1},{y1} C{mx},{y1} {mx},{y2} {x2},{y2}" fill="none" {style}/>')
             continue
@@ -217,18 +257,12 @@ def svg(scan: Scan, theme: str = "light") -> str:
         y = yc[cap]
         st = cap_state[cap]
         ung = st == "open"
-        if ANS:  # a jelly label in the material of its answer, the answer written beside it
-            stops, _line, txt, word_col, words, border, shadow = ANS[st]
+        if ANS:  # a pearl jelly label in the material of its answer, the answer written beside it
+            _line, txt, word_col, words = ANS[st]
             d = "d" if P["dark"] else ""  # the report holds a light and a dark copy; ids must differ, or the hidden copy's win
-            if st not in defs:
-                defs[st] = (f'<linearGradient id="j{st}{d}" x1=".12" y1="0" x2=".92" y2="1"><stop stop-color="{stops[0]}"/><stop offset=".32" stop-color="{stops[1]}"/>'
-                            f'<stop offset=".77" stop-color="{stops[2]}"/><stop offset="1" stop-color="{stops[3]}"/></linearGradient>'
-                            f'<filter id="js{st}{d}" x="-.15" y="-.6" width="1.3" height="2.2"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="{shadow}" flood-opacity=".12"/></filter>')
-                defs.setdefault("glow", f'<radialGradient id="jglow{d}" cx=".19" cy=".10" r=".88"><stop stop-color="#FFFFFF" stop-opacity=".66"/><stop offset=".42" stop-color="#FFFFFF" stop-opacity=".14"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>'
-                                            f'<radialGradient id="jrefl{d}" cx=".85" cy="1" r=".78"><stop stop-color="#FFFFFF" stop-opacity=".22"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>')
-            o.append(f'<g><rect x="{x_cap}" y="{y-15}" width="{wc}" height="30" rx="8" fill="url(#j{st}{d})" stroke="{border}" stroke-opacity=".34" stroke-width=".9" filter="url(#js{st}{d})"/>'
-                     f'<rect x="{x_cap+1}" y="{y-14}" width="{wc-2}" height="28" rx="7" fill="url(#jglow{d})"/><rect x="{x_cap+1}" y="{y-14}" width="{wc-2}" height="28" rx="7" fill="url(#jrefl{d})"/>'
-                     f'<path d="M {x_cap+9} {y-14.4} H {x_cap+wc-9}" stroke="#FFFFFF" stroke-opacity=".72" stroke-width=".9" stroke-linecap="round"/></g>')
+            pd, shape = _pearl(x_cap, y - 15, wc, 30, st, f"{caps.index(cap)}{d}")
+            defs["p" + cap] = pd
+            o.append(shape)
             o.append(f'<text x="{x_cap+12}" y="{y+5}" font-size="14" font-weight="600" fill="{txt}">{e(CAPABILITIES[cap])}</text>')
             o.append(f'<text x="{x_cap+wc+10}" y="{y+5}" font-size="13" font-weight="600" fill="{word_col}">{words}</text>')
             continue
@@ -275,7 +309,7 @@ def html_report(scan: Scan) -> str:
                       + f'<td class="src">{e(str(g.source))}{" (inferred)" if g.confidence == "inferred" else ""}</td></tr>')
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>agent-blast-radius report</title>
 <style>
-:root{{color-scheme:light dark;--track:#EFEDF2;--bg:#F7F8FB;--panel:#FFFFFF;--line:#E4E8F0;--ink:#2B3245;--muted:#4B5670;--code:#3A4357;
+:root{{color-scheme:light dark;--track:#E9E5F5;--bg:#F7F8FB;--panel:#FFFFFF;--line:#E4E8F0;--ink:#2B3245;--muted:#4B5670;--code:#3A4357;
 --green-fill:#E7F5EE;--green:#75B79D;--green-ink:#2C6952;--amber-fill:#FFF5DF;--amber:#D5AE56;--amber-ink:#795C1B;--red-fill:#FCEBED;--red:#CD6B78;--red-ink:#922E41;--slate-fill:#F0F2F7;--slate:#9DA8BE}}
 @media (prefers-color-scheme:dark){{:root{{--track:#2A3142;--bg:#12161F;--panel:#171C27;--line:#2A3142;--ink:#E8ECF4;--muted:#AEB7CA;--code:#C9D0DE;
 --green-fill:#1A2B27;--green-ink:#9ED3BD;--amber-fill:#2E2A1E;--amber-ink:#E7C97F;--red-fill:#2F1E25;--red-ink:#F0A6B0;--slate-fill:#20263A}}}}
@@ -287,7 +321,7 @@ main{{max-width:1240px;margin:0 auto;padding:28px 16px 48px}}
 .head .n{{font-size:44px;font-weight:700;line-height:1;color:var(--st-ink);font-variant-numeric:tabular-nums}}.head .n small{{font-size:16px;font-weight:400;color:var(--muted)}}
 .head .g{{font-weight:700;color:var(--st-ink)}}.tank{{flex:1;max-width:520px;margin-left:auto}}
 .tube{{position:relative;height:9px;border-radius:999px;background:var(--track);overflow:hidden}}
-.water{{position:absolute;inset:0 auto 0 0;border-radius:999px;background:linear-gradient(100deg,#A68BE3,#8EAFE9)}}body.st-high .water{{background:linear-gradient(100deg,#CF6B7B,#EAA8AF)}}.tick{{position:absolute;top:0;bottom:0;width:2px;background:var(--st-fill)}}
+.water{{position:absolute;inset:0 auto 0 0;border-radius:999px;background:linear-gradient(90deg,#AB77FA,#82A8FB)}}body.st-high .water{{background:linear-gradient(90deg,#F47676,#F7AAB1)}}.tick{{position:absolute;top:0;bottom:0;width:2px;background:var(--st-fill)}}
 .marks{{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;color:var(--muted);font-size:12px;margin-top:4px}}
 .graph{{border:1px solid var(--line);border-radius:12px;overflow:auto;background:var(--panel)}}
 .graph svg{{display:block;max-width:100%;height:auto}}.graph .dk{{display:none}}
