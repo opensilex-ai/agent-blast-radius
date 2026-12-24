@@ -14,7 +14,7 @@
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/art/demo-narrow-dark.svg">
   <source media="(max-width: 600px)" srcset="docs/art/demo-narrow.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/art/demo-dark.svg">
-  <img src="docs/art/demo.svg" width="880" alt="A terminal prints every permission the agents have. The text is pulled into a small frog on the desktop, which turns red. A click on the frog opens a panel: blast radius 72 out of 100, high, and what to fix">
+  <img src="docs/art/demo.svg" width="880" alt="agent-blast-radius runs in a terminal: the score, the access each agent has, and every risk with its fix. Then the text packs together and becomes a small frog on the desktop, which turns red. A click on the frog opens a panel: blast radius 72 out of 100, high, and what to fix">
 </picture>
 </p>
 
