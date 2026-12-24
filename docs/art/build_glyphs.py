@@ -30,6 +30,7 @@ FACES = {
     "r": inter / "Inter-Regular.otf",
     "m": inter / "Inter-Medium.otf",
     "s": inter / "Inter-SemiBold.otf",
+    "h": inter / "Inter-Bold.otf",
     "d": inter / "InterDisplay-SemiBold.otf",
     "c": mono / "jetbrains-mono-latin-400-normal.woff2",
     "b": mono / "jetbrains-mono-latin-600-normal.woff2",

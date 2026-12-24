@@ -84,24 +84,21 @@ def test_small_text_is_readable_in_both_themes():
         hi, lo = sorted((lum(a), lum(b)), reverse=True)
         return (hi + .05) / (lo + .05)
 
-    for name, c in load().THEMES.items():
-        pairs = [(t, "bg") for t in ("ink", "body", "mute", "never", "limited_ink", "risk", "warn", "good")]
-        pairs += [("mute", "soft"), ("ink", "soft"), ("mute", "risk_fill"), ("risk", "risk_fill"), ("bg", "never"), ("bg", "risk")]
+    art = load()
+    for name, c in art.THEMES.items():
+        pairs = [(t, "bg") for t in ("ink", "label", "body", "mute", "never", "risk", "score", "warn", "good")]
+        pairs += [("mute", "soft"), ("ink", "soft"), ("mute", "risk_fill"), ("risk", "risk_fill"), ("mute", "outer"), ("bg", "risk")]
         for a, b in pairs:
             assert contrast(c[a], c[b]) >= 4.5, (name, a, b, round(contrast(c[a], c[b]), 2))
-        for h in load().HUES:  # wheel labels, approval words, badges
-            fill, _accent, ink = load().hue(c, h)
-            assert min(contrast(ink, c["bg"]), contrast(ink, fill)) >= 4.5, (name, h)
-        soft = load().Soft(load().Art(10, 10, name, ""))
-        for kind, (h, thin, ink) in load().ANSWER.items():  # words on the before and after labels
-            assert min(contrast(ink, x) for x in soft.shade(h, thin)) >= 4.5, (name, kind)
+        for kind, (stops, ink, _edge, _shadow) in art.GEL[name].items():  # words on labels, buttons and badges
+            assert min(contrast(ink, s) for s in stops) >= 4.5, (name, kind, [round(contrast(ink, s), 2) for s in stops])
 
 
-def test_twelve_kinds_have_twelve_hues_and_red_is_not_one_of_them():
+def test_red_means_high_risk_only():
     art = load()
-    assert len(set(art.KIND.values())) == 12 == len(art.KIND) and "red" not in art.KIND.values()
-    assert set(art.SOFT) == set(art.HUES)
-    assert "red" not in {hue for hue, _thin, _ink in art.ANSWER.values()}  # red means high risk only
+    for kinds in art.GEL.values():
+        assert len({kinds[k][0] for k in ("free", "some", "asks", "high")}) == 4
+    assert art.BAR["high"] != art.BAR["brand"]
 
 
 def test_before_and_after_words_match_the_scan():
