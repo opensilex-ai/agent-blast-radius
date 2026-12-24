@@ -72,6 +72,17 @@ def test_docs_never_point_at_the_other_package_on_pypi():
     for name in ("README.md", "skills/agent-blast-radius/SKILL.md"):
         text = (ROOT / name).read_text(encoding="utf-8")
         assert not re.search(r"(uvx|pipx run|pip install) agent-blast-radius", text), name
+        assert "silex-blast-radius" in text, name
+        assert "no PyPI release yet" not in text, name
+        assert "--from git+https://github.com/opensilex-ai/agent-blast-radius" not in text, name
+        assert "pipx run --spec git+" not in text, name
+
+
+def test_readme_keeps_the_pypi_name_warning():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "The package named `agent-blast-radius` on PyPI is a different project" in readme
+    assert "uvx silex-blast-radius" in readme
+    assert "no tagged release yet" not in readme
 
 
 def test_small_text_is_readable_in_both_themes():

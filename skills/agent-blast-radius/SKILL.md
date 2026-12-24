@@ -6,10 +6,10 @@ description: Show what this agent and the user's other AI agents can reach on th
 Run:
 
 ```bash
-uvx --from git+https://github.com/opensilex-ai/agent-blast-radius silex-blast-radius --format json --no-files
+uvx silex-blast-radius --format json --no-files
 ```
 
-If `uvx` is missing, use `pipx run --spec git+https://github.com/opensilex-ai/agent-blast-radius silex-blast-radius --format json --no-files`.
+If `uvx` is missing, use `pipx run silex-blast-radius --format json --no-files`.
 
 Then tell the user, in plain words:
 
