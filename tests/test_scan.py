@@ -43,7 +43,10 @@ def test_every_cited_file_was_read_or_is_a_documented_default():
 
 def test_no_secret_value_in_any_output():
     s = demo()
-    for out in (render.to_json(s), render.svg(s), render.html_report(s), render.mermaid(s), render.terminal(s, color=False)):
+    from agent_blast_radius import report
+
+    for out in (render.to_json(s), render.svg(s), render.html_report(s), render.mermaid(s), render.terminal(s, color=False),
+                report.sarif(s), report.markdown(s)):
         assert "demo-not-a-real-key" not in out
 
 
@@ -281,3 +284,62 @@ def test_markdown():
 
     md = report.markdown(demo())
     assert md.startswith("## agent-blast-radius") and "72/100" in md and "ABR001" in md
+
+
+# ---------- review fixes ----------
+def _v01_report(tmp_path) -> Path:
+    """A JSON report as v0.1.0 wrote it: findings without fingerprints."""
+    d = json.loads(render.to_json(demo()))
+    for f in d["findings"]:
+        f.pop("fingerprint", None)
+        f.pop("suppressed", None)
+    p = tmp_path / "v01.json"
+    p.write_text(json.dumps(d))
+    return p
+
+
+def test_baseline_from_v01_report(tmp_path):
+    base = _v01_report(tmp_path)
+    r = subprocess.run([sys.executable, "-m", "agent_blast_radius", "--demo", "--no-files", "--no-color",
+                        "--baseline", str(base), "--fail-on", "low"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout
+    assert f"{len(demo().findings)} known finding(s) hidden" in r.stdout
+
+
+def test_diff_against_v01_report(tmp_path):
+    old = _v01_report(tmp_path)
+    new = tmp_path / "new.json"
+    new.write_text(render.to_json(demo()))
+    r = subprocess.run([sys.executable, "-m", "agent_blast_radius", "diff", str(old), str(new)], capture_output=True, text=True)
+    assert r.returncode == 0 and "No change" in r.stdout, r.stdout
+
+
+def test_diff_bad_input(tmp_path):
+    bad = tmp_path / "bad.json"
+    bad.write_text("not json")
+    r = subprocess.run([sys.executable, "-m", "agent_blast_radius", "diff", str(bad), str(tmp_path / "missing.json")],
+                       capture_output=True, text=True)
+    assert r.returncode == 2 and "Traceback" not in r.stderr and "not a JSON report" in r.stderr
+
+
+def test_sse_only_when_path_ends_in_sse(tmp_path):
+    _write(tmp_path / ".mcp.json", '{"mcpServers": {"a": {"url": "https://assets.example.invalid/mcp"}, "b": {"url": "https://x.example.invalid/v1/sse/"}}}')
+    s = scan(tmp_path, tmp_path)
+    t = {v.name: v.transport for v in s.servers}
+    assert t == {"a": "http", "b": "sse"}
+    assert [f for f in s.findings if f.id == "ABR013"][0].title.startswith("MCP server 'b'")
+
+
+def test_managed_settings_label_is_os_independent(tmp_path):
+    _write(tmp_path / "m" / "managed-settings.json", '{"permissions": {"defaultMode": "bypassPermissions"}}')
+    s = scan(tmp_path, tmp_path, managed=[tmp_path / "m" / "managed-settings.json"])
+    f = [f for f in s.findings if f.id == "ABR002"][0]
+    assert f.evidence[0].file == "(managed) managed-settings.json"
+
+
+def test_sarif_has_physical_location_when_project_config_exists(tmp_path):
+    from agent_blast_radius import report
+
+    d = json.loads(report.sarif(demo()))
+    for r in d["runs"][0]["results"]:
+        assert any("physicalLocation" in loc for loc in r["locations"]), r["ruleId"]

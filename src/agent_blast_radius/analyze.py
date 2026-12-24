@@ -57,10 +57,22 @@ FIXES = {
 
 def fingerprint(f: Finding) -> str:
     """Stable id for a finding: rule, agent and the config entries behind it. Survives reordering and wording changes."""
+    return fingerprint_of(f.id, f.agent, [(e.file, e.key) for e in f.evidence])
+
+
+def fingerprint_of(rule: str, agent: str, evidence: list[tuple[str, str]]) -> str:
     import hashlib
 
-    key = "|".join([f.id, f.agent] + sorted(f"{e.file}::{e.key}" for e in f.evidence))
+    key = "|".join([rule, agent] + sorted(f"{file}::{k}" for file, k in evidence))
     return hashlib.sha256(key.encode()).hexdigest()[:16]
+
+
+def fingerprint_dict(f: dict) -> str:
+    """Fingerprint of a finding read from a JSON report. Reports from v0.1 have none, so compute it."""
+    if f.get("fingerprint"):
+        return f["fingerprint"]
+    ev = [(e.get("file", ""), e.get("key", "")) for e in f.get("evidence", []) if isinstance(e, dict)]
+    return fingerprint_of(f.get("id", ""), f.get("agent", ""), ev)
 
 
 def _fix(fid: str, agent: str) -> str:

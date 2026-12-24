@@ -13,6 +13,7 @@ Features picked from other agent and MCP scanners (see the PR for the comparison
 - Look-alike MCP package names (ABR012) and the deprecated SSE transport (ABR013).
 - More credential patterns: Anthropic, Google, GitLab, npm and Hugging Face tokens, and passwords in connection strings.
 - GitHub Action: SARIF upload, baseline, max-score, Markdown job summary and a `score` output.
+- `--baseline` and `diff` accept reports from 0.1.0 (no fingerprints); bad input exits 2 with a message.
 
 ## 0.1.0
 
