@@ -6,10 +6,10 @@ description: Show what this agent and the user's other AI agents can reach on th
 Run:
 
 ```bash
-uvx agent-blast-radius --format json --no-files
+uvx --from git+https://github.com/opensilex-ai/agent-blast-radius agent-blast-radius --format json --no-files
 ```
 
-If `uvx` is missing, use `pipx run agent-blast-radius --format json --no-files`.
+If `uvx` is missing, use `pipx run --spec git+https://github.com/opensilex-ai/agent-blast-radius agent-blast-radius --format json --no-files`.
 
 Then tell the user, in plain words:
 
@@ -17,5 +17,5 @@ Then tell the user, in plain words:
 2. Each `high` finding: what could happen, and the config file and key that causes it (`evidence`).
 3. The smallest config change that removes each high finding. Suggest it; do not edit their config unless they ask.
 
-The scan reads local config files only. It never prints credential values; do not try to read them yourself.
-If they want the picture, run `uvx agent-blast-radius` and point them to `blast-radius.svg`.
+The scan reads local config files only. It does not open credential files. If a token appears inside a permission rule in the output, do not repeat it; tell the user to rotate it. Do not try to read them yourself.
+If they want the picture, run the first command without the options and point them to `blast-radius.svg`.

@@ -54,3 +54,21 @@ def test_desktop_words_come_from_the_app():
     app = (ROOT / "desktop" / "ui" / "i18n.js").read_text(encoding="utf-8")
     for key in ("attention", "scoreLine", "firstScan", "fullReport", "rescan", "local", "ABR001", "ABR002", "ABR003", "ABR004"):
         assert words[key] and f'"{words[key]}"' in app, key
+
+
+def test_before_and_after_is_one_setup_and_the_readme_numbers_are_real():
+    before, demo = ROOT / "examples" / "acme-api" / "before", ROOT / "src" / "agent_blast_radius" / "demo" / "home"
+    files = lambda d: {p.relative_to(d).as_posix(): p.read_bytes() for p in d.rglob("*") if p.is_file()}  # noqa: E731
+    assert files(before) == files(demo)  # the setup in the main picture is the one that gets fixed
+    d = load().data()
+    a, b = d["before"].summary(), d["after"].summary()
+    assert (a["agents"], a["mcp_servers"]) == (b["agents"], b["mcp_servers"])
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert f"**{a['score']} to {b['score']}, and from {a['findings']['high']} high-risk findings to {b['findings']['high']}.**" in readme
+    assert f"**{a['score']} / 100, high**: {a['capabilities_without_approval']} of 12 kinds of access need no approval" in readme
+
+
+def test_docs_never_point_at_the_other_package_on_pypi():
+    for name in ("README.md", "skills/agent-blast-radius/SKILL.md"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        assert not re.search(r"(uvx|pipx run|pip install) agent-blast-radius", text), name

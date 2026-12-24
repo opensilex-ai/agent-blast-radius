@@ -2,12 +2,27 @@
 
 # agent-blast-radius
 
-**What can your AI agents reach, and what can they do without asking you?**
+**Know what your AI agents can do without asking.**
+
+A local permission scanner for Claude Code, Codex, Cursor and 9 more AI agents.
 
 <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/art/badge-license-dark.svg"><img src="docs/art/badge-license.svg" height="26" alt="License: Apache-2.0"></picture></a>
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/art/badge-python-dark.svg"><img src="docs/art/badge-python.svg" height="26" alt="Python 3.11+"></picture>
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/art/badge-dependencies-dark.svg"><img src="docs/art/badge-dependencies.svg" height="26" alt="0 dependencies"></picture>
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/art/badge-network-dark.svg"><img src="docs/art/badge-network.svg" height="26" alt="0 network calls"></picture>
+
+</div>
+
+```bash
+uvx --from git+https://github.com/opensilex-ai/agent-blast-radius agent-blast-radius
+```
+
+<div align="center">
+
+No API key. No account. Your configs stay on your machine.
+
+The example setup scores **72 / 100, high**: 9 of 12 kinds of access need no approval.
+
+</div>
 
 <p align="center">
 <picture>
@@ -18,23 +33,25 @@
 </picture>
 </p>
 
-</div>
+The command needs [uv](https://docs.astral.sh/uv/) and runs straight from this repo. It prints the score and writes `blast-radius.svg` and `blast-radius.html` to the current folder. Add `--demo` to see the example setup first.
 
-```bash
-uvx agent-blast-radius
+> There is no PyPI release yet. The package named `agent-blast-radius` on PyPI is a different project, so keep the `--from` part.
+
+## What it finds
+
+Every "always allow" you click and every MCP server you add widens what your agent can do on its own. Nobody keeps the list. This is one finding from the example setup, as the tool prints it:
+
+```
+HIGH   ABR001 [claude-code] Prompt injection can turn into data theft without a human in the loop
+       ↳ ~/.claude.json :: mcpServers.slack
+       ↳ ./.env :: file exists; Read needs no approval here
+       ↳ ./.claude/settings.local.json :: permissions.allow[0]
+       fix: Break one leg: remove the network grant (e.g. Bash(curl:*)) from
+       permissions.allow, or stop auto-allowing the MCP server that reads outside
+       text (mcp__<server>), or add the secret file to permissions.deny.
 ```
 
-One command. Runs locally. No API key, no account, nothing sent anywhere.
-
-agent-blast-radius reads the config files of **Claude Code, Codex, Cursor, Gemini CLI, Claude Desktop, Windsurf, VS Code, Cline, Roo Code, Zed, opencode and Amazon Q**, then draws every tool, MCP server and auto-approval your agents hold, gives your setup a **blast radius score**, and tells you the one-line config change that shrinks it.
-
-**Every line in the graph traces to the config file and key that grants it.** On the demo that is 33 of 33 grants, and CI fails if one is missing its source.
-
-## Why
-
-Every MCP server you add and every "always allow" you click widens what your agent can do on its own. Nobody keeps the list. Then a GitHub issue, a Slack message or a web page tells the agent to read `.env` and `curl` it somewhere, and the only question that matters is whether anything in that chain asks you first.
-
-agent-blast-radius answers that from files you already have, in about a second.
+In plain words: a Slack message can tell the agent to read `.env` and `curl` it somewhere, and nothing in that chain asks you first. Each grant is harmless alone. Together they are a leak.
 
 <p align="center">
 <picture>
@@ -45,50 +62,61 @@ agent-blast-radius answers that from files you already have, in about a second.
 </picture>
 </p>
 
-## Try it
+**Every grant traces to the config file and key that causes it**, 33 of 33 in the example, and high-risk findings print the smallest config change that fixes them. [All nine findings](#findings) are listed below.
+
+## Before and after
+
+One setup, scanned twice: 3 agents and 9 MCP servers, before and after applying the fixes the tool suggests. Nothing was uninstalled.
+
+<p align="center">
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/art/compare-narrow-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/art/compare-narrow.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/art/compare-dark.svg">
+  <img src="docs/art/compare.svg" width="880" alt="The same setup before and after the fixes. Before: 72 out of 100, 9 of 12 kinds of access never ask, 4 high-risk findings. After: 43 out of 100, 6 never ask, 0 high-risk findings">
+</picture>
+</p>
+
+**72 to 43, and from 4 high-risk findings to 0.** What changed:
+
+- Claude Code asks before it uses the Slack, GitHub and Stripe servers, `curl` or a web fetch.
+- Codex has no network access from its shell.
+- The Stripe server only gets read tools, its key is a reference instead of plain text, and `.env` moved out of the project.
+- MCP packages are pinned, and the internal server is reached over https.
+
+It is not lower because Codex can still read files such as `~/.ssh`: its sandbox limits writes, not reads. The remaining findings say so.
+
+Reproduce it. Both setups are in [`examples/acme-api`](examples/acme-api), and all keys in them are fake:
 
 ```bash
-uvx agent-blast-radius --demo     # the example setup in the picture above
-uvx agent-blast-radius            # your machine: ~ and the current project
-pipx run agent-blast-radius       # if you use pipx instead of uv
+git clone https://github.com/opensilex-ai/agent-blast-radius
+cd agent-blast-radius/examples/acme-api
+uvx --from ../.. agent-blast-radius --no-files --home before before/work/acme-api
+uvx --from ../.. agent-blast-radius --no-files --home after after/work/acme-api
+diff -r before after
 ```
 
-<details>
-<summary>What it prints</summary>
+## Share your score
 
-```
-Blast radius score: 72/100 (high)
-11 of 12 kinds of access reachable, 9 without asking you.  (3 agents, 9 MCP servers, 33 grants)
+What's your agent blast radius? Scan, apply the fixes, scan again, and post both numbers.
 
-claude-code
-  limited      Run shell commands                built-in · pre-approved: Bash(npm run test:*) (+2 more)
-  no approval  Credentials in reach              built-in · .env in working directory
-  no approval  Send messages (chat, email)       slack · read and post in Slack
-  no approval  Money movement                    stripe · Stripe API: charges, refunds, payouts
-  no approval  Make arbitrary network requests   built-in · any URL via Bash(curl:*) (+1 more)
-  ...
-
-Findings
-  HIGH   ABR001 [claude-code] Prompt injection can turn into data theft without a human in the loop
-         ↳ ~/.claude.json :: mcpServers.slack
-         ↳ ./.env :: file exists; Read needs no approval here
-         ↳ ./.claude/settings.local.json :: permissions.allow[0]
-         fix: Break one leg: remove the network grant (e.g. Bash(curl:*)) from permissions.allow, ...
-  HIGH   ABR003 [claude-code] Credential stored in plain text in an agent config file
-         ↳ ~/.claude.json :: projects["~/work/acme-api"].mcpServers.stripe.env.STRIPE_SECRET_KEY
-  ...
-Wrote ./blast-radius.svg and ./blast-radius.html
+```bash
+uvx --from git+https://github.com/opensilex-ai/agent-blast-radius agent-blast-radius --badge
 ```
 
-</details>
+`--badge` writes `blast-radius-badge.svg` for your README or profile: ![agent blast radius 72/100](docs/badge-demo.svg)
 
-You get `blast-radius.svg` (the picture) and `blast-radius.html` (the picture, every finding with its fix, and every grant with its source).
+The badge holds the score and nothing else. **Post the badge, not the report.** The full report, the picture and the text output name your servers and config entries. `--share` hides many of those names but not all of them, and a token typed into a `Bash(...)` rule can still show up.
 
-## On your desktop
+The score compares how much access is open between setups. It is not the chance of being attacked.
 
-The frog in the picture is a desktop app that runs the scan for you. It sits on your desktop, scans again when an agent's config changes, and turns red when the risk is high. Click it for the score and what to fix. The scan runs locally.
+If it found something on your machine, a star helps other people find it.
 
-It is a prototype with no installer yet, so run it from a clone, with Node 20+ and Python 3.11+:
+## Desktop companion (prototype)
+
+The frog in the pictures is a desktop app that runs the same scan for you. It sits on your desktop, scans again when an agent's config changes, and turns red when the risk is high. Click it for the score and what to fix.
+
+It has no installer yet, so run it from a clone, with Node 20+ and Python 3.11+:
 
 ```bash
 cd desktop
@@ -98,78 +126,6 @@ npm start        # your machine
 ```
 
 More in [desktop/README.md](desktop/README.md).
-
-## Before and after
-
-Two configs for the same kind of project. Both are in [`examples/`](examples/), and in a clone of this repo `uvx agent-blast-radius --home examples/yolo examples/yolo` reproduces the first one.
-
-<p align="center">
-<picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/art/compare-narrow-dark.svg">
-  <source media="(max-width: 600px)" srcset="docs/art/compare-narrow.svg">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/art/compare-dark.svg">
-  <img src="docs/art/compare.svg" width="880" alt="Two blast radius wheels. Approvals off: 69 out of 100. Locked down: 16 out of 100">
-</picture>
-</p>
-
-- **69/100, `examples/yolo`**: bypass mode and full-access Codex. The agent can run anything, read any credential and send it anywhere.
-- **16/100, `examples/claude-code-hardened`**: commands are pre-approved one by one, `.env` is denied, `curl` is blocked.
-
-Each slice is one kind of access, as wide as its weight in the score. A slice that reaches the rim needs no approval, one that stops partway is pre-approved for a narrow scope, and a short grey one asks first. The filled share of the wheel is the score.
-
-## Share your score
-
-```bash
-uvx agent-blast-radius --share --badge
-```
-
-`--share` replaces project paths, home-directory paths and the names of custom MCP servers, so the picture is safe to post. `--badge` writes `blast-radius-badge.svg` for your README: ![agent blast radius 72/100](docs/badge-demo.svg)
-
-## Findings
-
-| ID | | What it means |
-|---|---|---|
-| [ABR001](docs/findings.md#abr001) | high | Untrusted input, private data and a way out, all reachable without approval (the "lethal trifecta") |
-| [ABR002](docs/findings.md#abr002) | high | Approvals are off: `bypassPermissions`, `Bash(*)`, or Codex `never` + `danger-full-access` |
-| [ABR003](docs/findings.md#abr003) | high | A credential is written in plain text in an agent config (the value is never shown) |
-| [ABR004](docs/findings.md#abr004) | high | A payments tool is connected |
-| [ABR005](docs/findings.md#abr005) | medium | Cloud access is one unattended shell command away |
-| [ABR006](docs/findings.md#abr006) | medium | A remote MCP server is reached over plain HTTP |
-| [ABR007](docs/findings.md#abr007) | low | An MCP server runs whatever version was published last (`npx -y pkg`, unpinned) |
-| [ABR008](docs/findings.md#abr008) | low | An MCP server is not in the catalog, so its reach is unknown |
-| [ABR009](docs/findings.md#abr009) | medium | Credential files (`.env`, `~/.ssh`, `~/.aws/credentials`, ...) are readable without approval |
-
-Each finding comes with the smallest config change that removes it. See [docs/findings.md](docs/findings.md).
-
-## Put it in CI
-
-Stop a pull request that commits a payments server to `.mcp.json` or `"defaultMode": "bypassPermissions"` to `.claude/settings.json`:
-
-```yaml
-# .github/workflows/agent-blast-radius.yml
-on: pull_request
-jobs:
-  scan:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: opensilex-ai/agent-blast-radius@v0
-        with:
-          fail-on: high
-```
-
-Or as a [pre-commit](https://pre-commit.com) hook:
-
-```yaml
-- repo: https://github.com/opensilex-ai/agent-blast-radius
-  rev: v0.1.0
-  hooks:
-    - id: agent-blast-radius
-```
-
-## Ask your agent
-
-Copy [`skills/agent-blast-radius/SKILL.md`](skills/agent-blast-radius/SKILL.md) into `~/.claude/skills/agent-blast-radius/`, then ask Claude Code: *"What can you reach on this machine?"*
 
 ## Supported agents
 
@@ -189,7 +145,55 @@ Copy [`skills/agent-blast-radius/SKILL.md`](skills/agent-blast-radius/SKILL.md) 
 
 Missing yours? [Open an issue](../../issues/new?template=new-agent.yml) with the config file's path and format.
 
-It also checks whether common credential files exist (`.env`, `~/.ssh`, `~/.aws/credentials`, `~/.kube/config` and a few more). It never opens them. Credential values inside agent configs are only checked for whether they look like a credential, and never written to any output.
+It also checks whether common credential files exist (`.env`, `~/.ssh`, `~/.aws/credentials`, `~/.kube/config` and a few more). It never opens them.
+
+## GitHub Actions and CI
+
+Stop a pull request that commits a payments server to `.mcp.json` or `"defaultMode": "bypassPermissions"` to `.claude/settings.json`:
+
+```yaml
+# .github/workflows/agent-blast-radius.yml
+on: pull_request
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: opensilex-ai/agent-blast-radius@3418b20f6ad95dfb9ac73b2f6ad6f69422d8760d
+        with:
+          fail-on: high
+```
+
+Or as a [pre-commit](https://pre-commit.com) hook:
+
+```yaml
+- repo: https://github.com/opensilex-ai/agent-blast-radius
+  rev: 3418b20f6ad95dfb9ac73b2f6ad6f69422d8760d
+  hooks:
+    - id: agent-blast-radius
+```
+
+Both pin a commit because there is no tagged release yet.
+
+## Findings
+
+| ID | | What it means |
+|---|---|---|
+| [ABR001](docs/findings.md#abr001) | high | Untrusted input, private data and a way out, all reachable without approval (the "lethal trifecta") |
+| [ABR002](docs/findings.md#abr002) | high | Approvals are off: `bypassPermissions`, `Bash(*)`, or Codex `never` + `danger-full-access` |
+| [ABR003](docs/findings.md#abr003) | high | A credential is written in plain text in an agent config (the finding never shows the value) |
+| [ABR004](docs/findings.md#abr004) | high | A payments tool is connected |
+| [ABR005](docs/findings.md#abr005) | medium | Cloud access is one unattended shell command away |
+| [ABR006](docs/findings.md#abr006) | medium | A remote MCP server is reached over plain HTTP |
+| [ABR007](docs/findings.md#abr007) | low | An MCP server runs whatever version was published last (`npx -y pkg`, unpinned) |
+| [ABR008](docs/findings.md#abr008) | low | An MCP server is not in the catalog, so its reach is unknown |
+| [ABR009](docs/findings.md#abr009) | medium | Credential files (`.env`, `~/.ssh`, `~/.aws/credentials`, ...) are readable without approval |
+
+Each finding comes with the smallest config change that removes it. See [docs/findings.md](docs/findings.md).
+
+## How the score works
+
+Each of 12 kinds of access has a weight (shell and payments highest, reading project files lowest). Unattended access counts in full, pre-approved access with a narrow scope counts half, and access that asks first counts a fifth. The sum is scaled to 0–100. In the wheel, each slice is as wide as its weight, so the filled share of the wheel is the score. The weights are in [`model.py`](src/agent_blast_radius/model.py) and the reasoning is in [SPEC.md](SPEC.md).
 
 ## Options
 
@@ -199,11 +203,9 @@ agent-blast-radius [PROJECT] [--home DIR] [--demo] [--share] [--badge]
                    [--fail-on low|medium|high]
 ```
 
-`--format json` follows [`schema/blast-radius.schema.json`](schema/blast-radius.schema.json). `--format mermaid` pastes straight into a GitHub comment.
+It needs Python 3.11+ and has no dependencies. `--format json` follows [`schema/blast-radius.schema.json`](schema/blast-radius.schema.json). `--format mermaid` pastes straight into a GitHub comment.
 
-## How the score works
-
-Each of 12 kinds of access has a weight (shell and payments highest, reading project files lowest). Unattended access counts in full, pre-approved access with a narrow scope counts half, and access that asks first counts a fifth. The sum is scaled to 0–100. The weights are in [`model.py`](src/agent_blast_radius/model.py) and the reasoning is in [SPEC.md](SPEC.md). It is a way to compare setups, not a measurement of risk.
+You can also ask your agent: copy [`skills/agent-blast-radius/SKILL.md`](skills/agent-blast-radius/SKILL.md) into `~/.claude/skills/agent-blast-radius/`, then ask Claude Code *"What can you reach on this machine?"*
 
 ## FAQ
 
@@ -211,21 +213,20 @@ Each of 12 kinds of access has a weight (shell and payments highest, reading pro
 
 **How is this different from scanners that check MCP tool descriptions for poisoning?** Those look inside each server. This looks across the whole setup: built-in tools, MCP servers and the approval settings together, which is where "read `.env`, then `curl` it" comes from. Use both.
 
-**It got my setup wrong.** Please [open an issue](../../issues/new?template=wrong-result.yml) with the `--share` output. The approval rules for each agent are in [SPEC.md](SPEC.md).
+**It got my setup wrong.** Please [open an issue](../../issues/new?template=wrong-result.yml) with the few lines that are wrong. Read them first and take out names, paths and keys. The approval rules for each agent are in [SPEC.md](SPEC.md).
 
 ## Limits
 
 - It reads configuration, not behaviour. It does not start MCP servers and does not know your tokens' scopes.
 - It knows servers through a [catalog](src/agent_blast_radius/catalog.py) of 46 common ones. Unknown servers are reported, not guessed.
 - Settings that live only in an app's database (Cursor's auto-run) are not visible to it.
+- A token typed into an allow rule, such as `Bash(curl -H "Authorization: ...")`, is printed as written. Keep tokens out of rules, and check the output before you post it.
 
 ## Contributing
 
 [![CI](https://github.com/opensilex-ai/agent-blast-radius/actions/workflows/ci.yml/badge.svg)](https://github.com/opensilex-ai/agent-blast-radius/actions/workflows/ci.yml)
 
 The most useful PR is one line in [`catalog.py`](src/agent_blast_radius/catalog.py) for an MCP server you use. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [good first issues](../../issues?q=is%3Aopen+label%3A%22good+first+issue%22).
-
-If it found something on your machine, a star helps other people find it.
 
 ## License
 

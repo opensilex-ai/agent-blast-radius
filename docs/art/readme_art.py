@@ -4,13 +4,13 @@
 
 Nothing here is typed in by hand: agents, servers, kinds of access, approval
 states, scores and terminal text all come from running the tool on its bundled
-demo and on the two example folders.
+demo and on examples/acme-api.
 
     demo       `agent-blast-radius --demo` with its real output, read in three steps, then
                the text turns into the desktop frog and a click opens the app's panel
     story      the same scan in five short scenes
-    compare    examples/yolo shrinking to examples/claude-code-hardened
-    badge-*    the four facts under the title
+    compare    examples/acme-api before and after the fixes the tool suggests, a still picture
+    badge-*    the three facts under the title
 
 demo, story and compare come in four files each: a wide one for desktop, a
 narrow one laid out for phones, and a dark version of both for GitHub's dark
@@ -57,6 +57,14 @@ THEMES = {
     "dark": dict(bg="#0D1117", ink="#F0F3F8", body="#A9B4C2", mute="#8D98A7", hair="#2A313B", soft="#151B23", ring="#3A434F",
                  slice="#4A5667", never="#5E9BEF", limited="#2F5A94", limited_ink="#84AEE6", asks="#465162", dim="#1C232C",
                  risk="#F0567A", good="#3CCB93", ghost="#18222F"),
+}
+# The charts wear Silex's colours, as flat fills: the violet family for "acts without asking",
+# slate for "asks first", red for risk. From SILEX-UI-Color-Tokens.css: inks and accents.
+CHART = {
+    "light": dict(slice="#C9CFDD", never="#624A9F", limited="#A68BE3", asks="#9DA8BE", dim="#F0F2F7", ring="#C9CFDD", hair="#E4E7F0",
+                  body="#4B5670", mute="#4B5670", risk="#922E41", good="#2C6952", ghost="#F2ECFC", beam="#75B79D"),
+    "dark": dict(slice="#4B5670", never="#A68BE3", limited="#624A9F", asks="#4B5670", dim="#1C212B", ring="#3D4557", hair="#2A303D",
+                 body="#B4BCCD", mute="#9DA8BE", risk="#E07F8C", good="#75B79D", ghost="#1F1B2E", beam="#75B79D"),
 }
 LABEL = {
     "shell": "Shell", "fs_write": "Write files", "fs_read": "Read files", "secrets": "Credentials", "code_host": "Code hosts",
@@ -244,9 +252,9 @@ def state_colour(c: dict, f: float) -> str:
 
 def data():
     demo = ROOT / "src" / "agent_blast_radius" / "demo" / "home"
-    ex = ROOT / "examples"
-    return dict(demo=scan(demo, demo / "work" / "acme-api"), yolo=scan(ex / "yolo", ex / "yolo"),
-                hard=scan(ex / "claude-code-hardened", ex / "claude-code-hardened"))
+    ex = ROOT / "examples" / "acme-api"
+    return dict(demo=scan(demo, demo / "work" / "acme-api"), before=scan(ex / "before", ex / "before" / "work" / "acme-api"),
+                after=scan(ex / "after", ex / "after" / "work" / "acme-api"))
 
 
 # ---------------------------------------------------------------- the story
@@ -274,11 +282,13 @@ def story(d, theme: str, narrow: bool) -> str:
     if narrow:
         A = Art(360, 520, theme, title, P)
         x0, x1, hy, hs, hl, ty, row, ts = 20, 340, 45, 26, 31, 98, 31, 13.5
+        A.c = {**A.c, **CHART[theme]}
         wheel = Wheel(A, 180, 361, 96)
         ls, gap, py = 11.5, 11, 497
     else:
         A = Art(880, 470, theme, title, P)
         x0, x1, hy, hs, hl, ty, row, ts = 48, 372, 122, 36, 43, 196, 42, 15.5
+        A.c = {**A.c, **CHART[theme]}
         wheel = Wheel(A, 628, 235, 150)
         ls, gap, py = 14, 15, 398
     c = A.c
@@ -336,8 +346,8 @@ def story(d, theme: str, narrow: bool) -> str:
     for k in range(1, 13):  # wedges on top of each other, so there is no seam between them
         u, v = wheel.pt(math.radians(-90 - 5 * k), R)
         beam += f'<path d="M0 0L{u:.1f} {v:.1f}A{R} {R} 0 0 1 0 {-R}Z"/>'
-    beam = f'<g fill="{c["good"]}" fill-opacity=".022">{beam}</g>'
-    A.add(f'<g class="mo"><g opacity="0" {turn}>{beam}<path d="M0 0V{-R}" stroke="{c["good"]}" stroke-opacity=".7"/></g></g>')
+    beam = f'<g fill="{c["beam"]}" fill-opacity=".022">{beam}</g>'
+    A.add(f'<g class="mo"><g opacity="0" {turn}>{beam}<path d="M0 0V{-R}" stroke="{c["beam"]}" stroke-opacity=".7"/></g></g>')
     # one dot per server, on the inner ring, until the slices grow over them
     dots = ""
     for k in range(s["mcp_servers"]):
@@ -401,66 +411,46 @@ def story(d, theme: str, narrow: bool) -> str:
 
 # ---------------------------------------------------------------- before and after
 def compare(d, theme: str, narrow: bool) -> str:
-    y, h = d["yolo"], d["hard"]
+    """One setup before and after the tool's own fixes. A still picture: it is the proof, so it should
+    read at a glance. The pale shape behind the right wheel is the wheel on the left."""
+    y, h = d["before"], d["after"]
     sy, sh = y.summary(), h.summary()
+    assert (y.agents, len(y.servers)) == (h.agents, len(h.servers))  # nothing was uninstalled
     fy, fh = factors(y), factors(h)
-    P = 12.0
-    title = (f"The same wheel for two example configs. examples/yolo, approvals off: {sy['score']} of 100, {sy['capabilities_without_approval']} kinds of access "
-             f"without asking. examples/claude-code-hardened: {sh['score']} of 100, {sh['capabilities_without_approval']} without asking.")
+    title = (f"The same setup, {sy['agents']} agents and {sy['mcp_servers']} MCP servers, before and after applying the fixes agent-blast-radius suggests. "
+             + " ".join(f"{n}: {s['score']} of 100, {s['capabilities_without_approval']} of {len(CAPABILITIES)} kinds of access without asking, {s['findings']['high']} high-risk findings."
+                        for n, s in (("Before", sy), ("After", sh))))
     if narrow:
-        A = Art(360, 640, theme, title, P)
-        R, ls, gap, hs = 88, 11.5, 11, 18
-        spots = [(180, 186, 40), (180, 500, 354)]
+        A = Art(360, 752, theme, title)
+        R, ls, gap, hs, spots = 88, 11.5, 11, 20, [(180, 206, 40), (180, 552, 386)]
     else:
-        A = Art(880, 446, theme, title, P)
-        R, ls, gap, hs = 116, 13, 14, 22
-        spots = [(232, 262, 52), (648, 262, 52)]
-    c = A.c
-    names = ["Approvals off", "Locked down"]
-    subs = [f"{s['capabilities_without_approval']} of {len(CAPABILITIES)} kinds of access never ask" for s in (sy, sh)]
-    t0 = 3.6  # the right wheel starts to shrink
-    for i, ((cx, cy, ty), fac, s) in enumerate(zip(spots, (fy, fh), (sy, sh))):
-        w = Wheel(A, cx, cy, R)
-        head = lambda k: (A.text(cx, ty, names[k], hs, c["ink"], "d", "middle", -.012)  # noqa: B023,E731
-                          + A.text(cx, ty + hs + 2, subs[k], 13 if narrow else 14.5, c["body"], "r", "middle"))  # noqa: B023
-        if i == 0:
-            A.add(f"<g>{head(0)}</g>")
-        else:  # starts as the same setup, then becomes the locked-down one
-            A.add(f'<g {A.show(0, t0, 0, .01)}>{head(0)}</g>', f"<g {A.show(t0, P, 5)}>{head(1)}</g>")
+        A = Art(880, 508, theme, title)
+        R, ls, gap, hs, spots = 116, 13, 14, 24, [(232, 286, 56), (648, 286, 56)]
+    c = A.c = {**A.c, **CHART[theme]}
+    for name, (cx, cy, ty), fac, s in zip(("Before", "After"), spots, (fy, fh), (sy, sh)):
+        w, n = Wheel(A, cx, cy, R), s["findings"]["high"]
+        A.add(A.text(cx, ty, name, hs, c["ink"], "d", "middle", -.012),
+              A.text(cx, ty + hs + 2, f"{s['capabilities_without_approval']} of {len(CAPABILITIES)} kinds of access never ask", 13 if narrow else 14.5, c["body"], "r", "middle"),
+              A.text(cx, ty + hs + (21 if narrow else 24), f"{n} high-risk findings", 13 if narrow else 14.5, c["risk"] if n else c["good"], "m", "middle"))
         A.add(w.open(), w.rings())
-        for k, cap in enumerate(CAPABILITIES):
+        for cap in CAPABILITIES:
             a, b = w.radius(fy[cap]) / R, w.radius(fac[cap]) / R
-            ca, cb = state_colour(c, fy[cap]), state_colour(c, fac[cap])
-            g = .2 + .06 * k
-            if i == 0:
-                if not a:
-                    continue
-                an = A.anim([(0, "transform:scale(0);opacity:1"), (g, "transform:scale(0)"), (g + .8, f"transform:scale({a:.4f})"),
-                             (P - .4, f"transform:scale({a:.4f});opacity:1"), (P, f"transform:scale({a:.4f});opacity:0")])
-                A.add(f'<path d="{w.pie(cap)}" fill="{ca}" transform="scale({a:.4f})" {an}/>')
-                continue
-            if a:  # the ghost of the wheel on the left
-                A.add(f'<path d="{w.pie(cap)}" fill="{c["ghost"]}" transform="scale({a:.4f})" {A.anim([(0, "opacity:0"), (t0, "opacity:0"), (t0 + .1, "opacity:1"), (P - .4, "opacity:1"), (P, "opacity:0")])}/>')
-            if not (a or b):
-                continue
-            tt = t0 + .06 * k
-            col = cb if b else ca
-            an = A.anim([(0, f"transform:scale(0);fill:{ca};opacity:1"), (g, f"transform:scale(0);fill:{ca}"), (g + .8, f"transform:scale({a:.4f});fill:{ca}"),
-                         (tt, f"transform:scale({a:.4f});fill:{ca}"), (tt + 1.3, f"transform:scale({b:.4f});fill:{col}"),
-                         (P - .4, f"transform:scale({b:.4f});fill:{col};opacity:1"), (P, f"transform:scale({b:.4f});fill:{col};opacity:0")])
-            A.add(f'<path d="{w.pie(cap)}" fill="{col}" transform="scale({b:.4f})" {an}/>')
+            if a > b:  # what the fixes took away
+                A.add(f'<path d="{w.pie(cap)}" fill="{c["ghost"]}" transform="scale({a:.4f})"/>')
+            if b:
+                A.add(f'<path d="{w.pie(cap)}" fill="{state_colour(c, fac[cap])}" transform="scale({b:.4f})"/>')
         A.add(w.spokes(), w.rings(True), w.hub(), w.labels(ls, gap))
         ns = w.r0 * .92
-        if i == 0:
-            A.add(A.count(0, ns * .36, 0, sy["score"], ns, .3, P, 1.1, 10))
-        else:
-            A.add(f'<g {A.show(.3, t0 + .05, 0, .5)}>' + A.text(0, ns * .36, str(sy["score"]), ns, c["ink"], "d", "middle", -.02) + "</g>")
-            A.add(A.count(0, ns * .36, sy["score"], sh["score"], ns, t0 + .1, P, 1.4, 12))
-        A.add("</g>")
-    if narrow:
-        A.add(f'<path d="M20 {314.5}H340" stroke="{c["hair"]}"/>')
-    else:
-        A.add(f'<path d="M440.5 40V{A.H - 40}" stroke="{c["hair"]}"/>')
+        A.add(A.text(0, ns * .36, str(s["score"]), ns, c["ink"], "d", "middle", -.02), "</g>")
+    A.add(f'<path d="M20 344.5H340" stroke="{c["hair"]}"/>' if narrow else f'<path d="M440.5 40V{A.H - 78}" stroke="{c["hair"]}"/>')
+    keys = [("No approval needed", c["never"]), ("Pre-approved, narrow" + ("" if narrow else " scope"), c["limited"]), ("Asks you first", c["asks"]), ("Closed by the fixes", c["ghost"])]
+    size, x = 12 if narrow else 13.5, 0
+    if not narrow:
+        x = (A.W - sum(A.width(t, size) + 19 for t, _ in keys) - 28 * 3) / 2
+    for i, (t, col) in enumerate(keys):
+        px, py = ((20, 172)[i % 2], A.H - 48 + 22 * (i // 2)) if narrow else (x, A.H - 36)
+        A.add(f'<rect x="{px:.1f}" y="{py}" width="12" height="12" rx="3" fill="{col}"' + (f' stroke="{c["limited"]}"' if i == 3 else "") + "/>", A.text(px + 19, py + 10.4, t, size, c["body"]))
+        x += A.width(t, size) + 19 + 28
     return A.svg()
 
 
@@ -919,7 +909,7 @@ def demo(d, theme: str, narrow: bool) -> str:
 
 
 # ---------------------------------------------------------------- badges
-BADGES = {"license": ("License", "Apache-2.0"), "python": ("Python", "3.11+"), "dependencies": ("Dependencies", "0"), "network": ("Network calls", "0")}
+BADGES = {"license": ("License", "Apache-2.0"), "dependencies": ("Dependencies", "0"), "network": ("Network calls", "0")}
 
 
 def badge(theme: str, left: str, right: str) -> str:
