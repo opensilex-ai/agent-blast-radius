@@ -89,7 +89,8 @@ class Scanner:
             self.scan.agents.append(agent)
 
     def edge(self, agent, via, cap, detail, gated, file, key, confidence="known"):
-        self.scan.edges.append(Edge(agent, via, cap, detail, gated, Source(file, key), confidence))
+        # A detail can quote an approval rule, and people paste tokens into those.
+        self.scan.edges.append(Edge(agent, via, cap, redact(detail), gated, Source(file, key), confidence))
 
     # ---------- MCP servers (shared by all clients) ----------
     def mcp_servers(self, agent: str, servers: dict, file: str, keypath: str, gated_fn) -> None:

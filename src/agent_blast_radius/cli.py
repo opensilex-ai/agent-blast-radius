@@ -37,7 +37,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--format", choices=["text", *FORMATS], default="text", help="what to print to stdout")
     p.add_argument("--out", default=".", help="directory for blast-radius.svg and blast-radius.html (default: .)")
     p.add_argument("--no-files", action="store_true", help="don't write the SVG and HTML files")
-    p.add_argument("--share", action="store_true", help="hide project paths and custom server names so the output is safe to post")
+    p.add_argument("--share", action="store_true", help="hide paths, hosts, names and rule arguments so the output is safe to post")
     p.add_argument("--badge", action="store_true", help="also write blast-radius-badge.svg for your README")
     p.add_argument("--json", dest="json_out", metavar="FILE", help="also write the JSON report to FILE")
     p.add_argument("--sarif", dest="sarif_out", metavar="FILE", help="also write SARIF 2.1.0 to FILE (GitHub code scanning)")
@@ -61,10 +61,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _emit(result, a, demo: bool = False) -> int:
-    if a.share:
-        from .share import anonymize
-
-        result = anonymize(result)
     if a.baseline:
         from .analyze import fingerprint_dict
 
@@ -74,6 +70,10 @@ def _emit(result, a, demo: bool = False) -> int:
         known = {fingerprint_dict(f) for f in base.get("findings", [])}
         for f in result.findings:
             f.suppressed = f.fingerprint in known
+    if a.share:  # after --baseline, which matches on the real names
+        from .share import anonymize
+
+        result = anonymize(result)
     if a.format == "text":
         color = not a.no_color and sys.stdout.isatty() and "NO_COLOR" not in os.environ
         print(render.terminal(result, color=color))
@@ -92,7 +92,7 @@ def _emit(result, a, demo: bool = False) -> int:
             (out / "blast-radius-badge.svg").write_text(render.badge(result), encoding="utf-8")
         print(f"Wrote {out / 'blast-radius.svg'} and {out / 'blast-radius.html'}" + (" (demo data)" if demo else ""))
         if not a.share:
-            print("Posting it? Add --share to hide project paths and custom server names.")
+            print("Posting it? Add --share to hide paths, hosts and names.")
     code = 0
     active = [f for f in result.findings if not f.suppressed]
     if a.fail_on and any(ORDER[f.severity] >= ORDER[a.fail_on] for f in active):

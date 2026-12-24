@@ -67,9 +67,14 @@ def redact(text: str) -> str:
         text = p.sub("<redacted>", text)
     text = _TOKENISH[-1].sub(lambda m: m.group(1) + "<redacted>", text)
     text = _FLAG.sub(lambda m: m.group(1) + "<redacted>", text)
+    text = _HEADER.sub(lambda m: m.group(1) + "<redacted>", text)
+    text = _USERPASS.sub(lambda m: m.group(1) + "<redacted>", text)
     return text
 
 
+# "Authorization: Bearer abc", "X-Api-Key: abc" and "curl -u name:password", but not "Bearer $TOKEN".
+_HEADER = re.compile(r"(?i)((?:\b(?:bearer|basic)\s+|\b(?:authorization|[\w-]*(?:api-?key|token|secret))\s*:\s*(?!bearer|basic)))(?![$<*{])[^\s\"')]{6,}")
+_USERPASS = re.compile(r"((?:^|\s)(?:-u|--user)[\s=]+)(?![$<])[^\s:\"')]+:[^\s\"')]+")
 _FLAG = re.compile(r"(?i)(--?(?:token|api[-_]?key|access[-_]?key|secret|password|passwd|auth|bearer)[\s=])(?!<redacted>)\S+")
 
 
