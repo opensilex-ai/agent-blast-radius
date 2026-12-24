@@ -1,13 +1,16 @@
 /* The desktop pet: a transparent window with nothing in it but the frog. */
 html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; -webkit-user-select: none; }
-body { font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif; --tube: #46FFB0; --glow: #2BFF9C; --core: #E9FFF5; }
-body.st-warn { --tube: #FFC53D; --glow: #FFB020; --core: #FFF4D6; }
-body.st-high { --tube: #FF4D5E; --glow: #FF2A3D; --core: #FFE3E6; }
+body {
+  font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bubble: #FFFFFF; --bubble-ink: #2B3245; --edge: #DDE2EC;
+}
+body.dark { --bubble: #1C2230; --bubble-ink: #E8ECF4; --edge: #343C50; }
+body.st-warn { --edge: #D5AE56; }
+body.st-high { --edge: #D98777; }
 .pet { position: absolute; inset: 0; cursor: grab; }
 .pet.dragging { cursor: grabbing; }
 
-/* the art is 440x420 with room around the body for the base ring and the warning signs */
-.hop { position: absolute; left: 50%; bottom: 4px; width: 176px; height: 168px; margin-left: -88px; transform-origin: 50% 88%; animation: bob 3.2s ease-in-out infinite; }
+.hop { position: absolute; left: 50%; bottom: 2px; width: 172px; height: 172px; margin-left: -86px; transform-origin: 50% 90%; animation: bob 3.4s ease-in-out infinite; }
 #frog, .hop .frog { width: 100%; height: 100%; }
 
 /* idle: a slow breath with a little squash */
@@ -29,15 +32,19 @@ body.st-high { --tube: #FF4D5E; --glow: #FF2A3D; --core: #FFE3E6; }
 @keyframes hopping {
   0%, 60%, 100% { transform: translateY(0) scale(1, 1); }
   66% { transform: translateY(0) scale(1.05, .93); }
-  76% { transform: translateY(-18px) scale(.97, 1.04); }
+  76% { transform: translateY(-16px) scale(.97, 1.04); }
   88% { transform: translateY(0) scale(1.03, .96); }
 }
+/* while scanning the morph loop is the motion; the window itself keeps still */
+.pet.scanning .hop { animation: none; }
 
-.bubble { position: absolute; top: 4px; left: 8px; max-width: 160px; padding: 7px 12px; border: 1.5px solid var(--tube); border-radius: 14px; background: rgba(7, 17, 13, .92); color: var(--core); font: 600 12.5px/1.3 inherit; font-family: inherit; text-align: left; box-shadow: 0 0 12px color-mix(in srgb, var(--glow) 55%, transparent); cursor: pointer; animation: pop .35s cubic-bezier(.3, 1.6, .5, 1); }
-.bubble::after { content: ""; position: absolute; left: 30px; bottom: -8px; width: 12px; height: 12px; background: rgba(7, 17, 13, .92); border-right: 1.5px solid var(--tube); border-bottom: 1.5px solid var(--tube); transform: rotate(45deg); }
+.bubble { position: absolute; top: 4px; left: 6px; max-width: 168px; padding: 7px 12px; border: 1.5px solid var(--edge); border-radius: 14px; background: var(--bubble); color: var(--bubble-ink); font: 600 12.5px/1.3 inherit; font-family: inherit; text-align: left; box-shadow: 0 4px 14px rgba(43, 50, 69, .16); cursor: pointer; animation: pop .35s cubic-bezier(.3, 1.6, .5, 1); }
+.bubble::after { content: ""; position: absolute; left: 30px; bottom: -8px; width: 12px; height: 12px; background: var(--bubble); border-right: 1.5px solid var(--edge); border-bottom: 1.5px solid var(--edge); transform: rotate(45deg); }
 .bubble[hidden] { display: none; }
-body.light .bubble, body.light .bubble::after { background: #fff; }
-body.light .bubble { color: #0B2A1E; box-shadow: 0 4px 14px rgba(0, 0, 0, .18); }
+.bubble.quiet, .bubble.quiet::after { border-color: #DDE2EC; }
+body.dark .bubble.quiet, body.dark .bubble.quiet::after { border-color: #343C50; }
+.bubble.quiet { color: #4B5670; font-weight: 500; }
+body.dark .bubble.quiet { color: #AEB7CA; }
 @keyframes pop { from { transform: scale(.6) translateY(8px); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {

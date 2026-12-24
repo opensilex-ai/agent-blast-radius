@@ -1,10 +1,11 @@
-// The Silex neon frog. Four finished SVGs per theme, one per state:
+// The SILEX Fluid Morph frog. It never changes colour; risk is only the status dot at its
+// lower right (none, amber, coral with "!"). While scanning it plays the morph loop.
 //   safe  nothing found            scan  checking the configs
 //   warn  medium or low risk       high  high risk
-// Risk rises in the body like a water level; the mouth turns into a scan light now and then.
 (function (root) {
   const BASE = root.ABR_ASSET_BASE ?? "../assets/";
   const LABEL = { safe: "All clear", scan: "Scanning", warn: "Needs a look", high: "High risk" };
+  const reduced = () => root.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
   // which artwork for a scan result (and whether a scan is running)
   function artState(result, scanning) {
@@ -15,9 +16,11 @@
     return "safe";
   }
 
-  function frog(state, theme = "dark") {
+  function frog(state) {
+    // with reduced motion the morph loop gives way to the still frog
+    const src = state === "scan" ? (reduced() ? "frog-safe.png" : "morph.webp") : `frog-${state}.png`;
     return `<div class="frog frog-${state}" role="img" aria-label="${LABEL[state] || ""}">
-      <img src="${BASE}mascot/frog-${theme === "light" ? "light" : "dark"}-${state}.svg" alt="" draggable="false">
+      <img src="${BASE}mascot/${src}" alt="" draggable="false">
     </div>`;
   }
   root.ABR_MASCOT = { frog, artState, LABEL };

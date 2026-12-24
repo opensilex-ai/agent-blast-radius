@@ -1,6 +1,6 @@
-// agent-blast-radius desktop: the Silex neon frog sits on your desktop, re-scans when an
+// agent-blast-radius desktop: the SILEX Fluid Morph frog sits on your desktop, re-scans when an
 // agent config changes, and fills up (safe -> warn -> high) when something needs you.
-const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, shell, clipboard, dialog, nativeImage, nativeTheme, screen } = require("electron");
+const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, shell, clipboard, dialog, nativeImage, nativeTheme, screen, systemPreferences } = require("electron");
 const fs = require("fs");
 const path = require("path");
 
@@ -107,15 +107,40 @@ function artState() {
   if (state.status === "scanning" || !state.result) return "scan";
   return ART[diff.mood(state.result)];
 }
+// The frog keeps its green belly in every state; only the dot in its lower-right corner
+// changes (none / amber / coral "!"). The same icon reads on light and dark menu bars,
+// and @2x is picked up by itself.
+const SCAN_FRAMES = 6;
+let pulse = null;
+let pulseFrame = 0;
+function reducedMotion() {
+  try { return Boolean(systemPreferences.getAnimationSettings?.().prefersReducedMotion); } catch { return false; }
+}
 function trayImage(st) {
-  // tray-dark-* for a dark menu bar or taskbar, tray-light-* for a light one; @2x is picked up by itself
-  return nativeImage.createFromPath(path.join(ASSETS, `tray-${theme()}-${st}-16.png`));
+  if (st === "scan") return nativeImage.createFromPath(path.join(ASSETS, `tray-scan-${pulseFrame}-16.png`));
+  return nativeImage.createFromPath(path.join(ASSETS, `tray-${st}-16.png`));
+}
+// while a scan runs the tray icon breathes gently; it stops as soon as the scan ends
+function syncPulse(st) {
+  if (st === "scan" && !pulse && !reducedMotion()) {
+    pulse = setInterval(() => {
+      pulseFrame = (pulseFrame + 1) % (SCAN_FRAMES * 2 - 2);
+      const f = pulseFrame < SCAN_FRAMES ? pulseFrame : SCAN_FRAMES * 2 - 2 - pulseFrame;
+      if (tray) tray.setImage(nativeImage.createFromPath(path.join(ASSETS, `tray-scan-${f}-16.png`)));
+    }, 160);
+  } else if (st !== "scan" && pulse) {
+    clearInterval(pulse);
+    pulse = null;
+    pulseFrame = 0;
+  }
 }
 
 function updateTray() {
   if (!tray) return;
   const r = state.result;
-  tray.setImage(trayImage(artState()));
+  const st = artState();
+  syncPulse(st);
+  tray.setImage(trayImage(st));
   if (process.platform === "darwin") tray.setTitle(r ? ` ${r.summary.score}` : "");
   tray.setToolTip(r ? L.trayTip(r.summary.score, L.grade[grade(r.summary.score)]) : "agent-blast-radius");
   tray.setContextMenu(buildMenu());
@@ -180,7 +205,7 @@ function notify(why, change, result) {
   lastNotified = key;
   pet?.webContents.send("bubble", L.attention);
   if (!Notification.isSupported()) return;
-  const n = new Notification({ title, body, icon: path.join(ASSETS, `tray-dark-${artState()}-64@2x.png`) });
+  const n = new Notification({ title, body, icon: path.join(ASSETS, `notify-${artState() === "scan" ? "safe" : artState()}.png`) });
   n.on("click", () => showPopup(why.lead ? diff.findingKey(why.lead) : null));
   n.show();
 }
@@ -407,9 +432,20 @@ async function shots(dir) {
   showPopup();
   await snap(popup, "1-safe");
   popup.hide();
+  // the scanning frog as a short loop: frames for scripts/scan_loop.py, which makes pet-scan.webp
+  state = { ...state, status: "scanning" };
+  push();
+  await sleep(400);
+  const frames = path.join(dir, "pet-scan-frames");
+  fs.mkdirSync(frames, { recursive: true });
+  for (let i = 0, t0 = Date.now(); Date.now() - t0 < 8200; i++) {
+    const img = await pet.webContents.capturePage();
+    fs.writeFileSync(path.join(frames, `${String(i).padStart(3, "0")}-${Date.now() - t0}.png`), img.toPNG());
+    await sleep(60);
+  }
+  await snap(pet, "pet-scan");
   demo.bypass(target.project);
   await nextScan();
-  await snap(pet, "pet-scan");
   await sleep(2600);
   await snap(pet, "pet-high");
   const lead = state.change?.added?.[0];
