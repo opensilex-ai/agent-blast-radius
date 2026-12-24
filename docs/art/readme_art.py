@@ -154,6 +154,30 @@ class Art:
         keep = t1 >= self.P - .01 if still is None else still
         return ("" if keep else 'opacity="0" ') + self.anim(fr)
 
+    def comes(self, t: float, dur: float = .45, off: str = "opacity:0", on: str = "opacity:1") -> str:
+        """Arrives at time t and stays for the long rest, then steps back just before the loop."""
+        return self.anim([(0, off), (t, off), (t + dur, on), (self.P - .7, on), (self.P - .1, off), (self.P, off)])
+
+    def goes(self, t: float, dur: float = .3) -> str:
+        """The reverse: there at the start, gone from time t. Not in the still picture."""
+        return 'opacity="0" ' + self.comes(t, dur, "opacity:1", "opacity:0")
+
+    def drawn(self, t: float, dur: float) -> str:
+        """A line drawn from its start at time t."""
+        return 'pathLength="1" stroke-dasharray="1 1" ' + self.comes(t, dur, "stroke-dashoffset:1", "stroke-dashoffset:0")
+
+    def ticks(self, x: float, y: float, runs, size: float, fill: str, anchor: str = "start") -> str:
+        """A score that runs through (start, seconds, from, to), one number at a time. The last one stays."""
+        steps = [(runs[0][2], 0.0)]
+        for t, dur, a, b in runs:
+            steps += [(v, t + dur * (i + 1) / abs(b - a)) for i, v in enumerate(range(a, b, 1 if b > a else -1)[1:] if abs(b - a) > 1 else [])] + [(b, t + dur)]
+        out = []
+        for i, (v, t) in enumerate(steps):
+            end = steps[i + 1][1] if i + 1 < len(steps) else self.P - .4
+            fr = [(0, "opacity:1"), (end, "opacity:0"), (self.P - .4, "opacity:1"), (self.P, "opacity:1")] if not i else [(0, "opacity:0"), (t, "opacity:1"), (end, "opacity:0"), (self.P, "opacity:0")]
+            out.append(f'<g {"" if i + 1 == len(steps) else chr(111) + "pacity=" + chr(34) + "0" + chr(34) + " "}{self.anim(fr, "steps(1,end)")}>' + self.text(x, y, str(v), size, fill, "h", anchor, -.044) + "</g>")
+        return "".join(out)
+
     def svg(self, frame: bool = True, card: float = 0) -> str:
         c, W, H = self.c, self.W, self.H
         defs = "".join(f'<path id="{g}" d="{d}"/>' for g, d in sorted(self.used.items())) + "".join(self.images.values())
@@ -521,7 +545,8 @@ def answer(result, cap: str) -> tuple[str, str]:
 
 def compare(d, theme: str, narrow: bool) -> str:
     """One setup before and after the tool's own fixes. Readable without the text around it: the two
-    scores, then only the kinds of access that changed, in words, with what matters most first."""
+    scores, then only the kinds of access that changed, in words, with what matters most first. The right
+    side starts as a copy of the left. Each fix then turns one row and takes the score down with it."""
     y, h = d["before"], d["after"]
     sy, sh = y.summary(), h.summary()
     assert (y.agents, len(y.servers)) == (h.agents, len(h.servers))  # nothing was uninstalled
@@ -533,18 +558,18 @@ def compare(d, theme: str, narrow: bool) -> str:
     title = (f"The same setup before and after the fixes agent-blast-radius suggests. Score {sy['score']} to {sh['score']} of 100, high-risk findings {sy['findings']['high']} to {sh['findings']['high']}. "
              + " ".join(f"{LABEL[k]}: {a[1]}, then {b[1][0].lower() + b[1][1:]}." for k, (a, b) in words.items())
              + f" The other {same} kinds of access did not change, and {free} of {total} can still run without asking.")
+    P, first, each = 17.0, 1.3, .95  # whole loop, the first fix, and the time each one takes
+    turn = [first + each * i for i in range(len(changed))]
+    settled = turn[-1] + .55
     if narrow:
-        A = Art(360, 520, theme, title)
+        A = Art(360, 520, theme, title, P)
         cols, w, big, fs, ph, left, right = (18, 192), 150, 54, 13.5, 36, 18, 342
         y_name, y_num, y_bar, y_find, y_line, row0, step = 34, 85, 101, 128, 150, 180, 70
     else:  # the design's own layout
-        A = Art(1072, 564, theme, title)
+        A = Art(1072, 564, theme, title, P)
         cols, w, big, fs, ph, left, right = (311, 694), 312, 68, 16.3, 43, 38, 1006
         y_name, y_num, y_bar, y_find, y_line, row0, step = 40, 105, 125, 160, 193, 218, 62
     c = A.c
-    # the answers on the right spring once, then the picture stays still
-    A.rules.append(".p{transform-box:fill-box;transform-origin:center;animation:p .6s ease-out both}"
-                   "@keyframes p{0%{transform:scale(.97)}55%{transform:scale(1.015)}to{transform:none}}")
     gel, under, over = Gel(A), [], []
     mid = (cols[0] + w + cols[1]) / 2
 
@@ -557,13 +582,35 @@ def compare(d, theme: str, narrow: bool) -> str:
         for i, ln in enumerate(("Same setup,", "fixes applied")):
             over.append(A.text(left, 63 + 31 * i, ln, 25, c["ink"], "h"))
         over.append(A.text(left, 126, f"{sh['agents']} agents · {sh['mcp_servers']} MCP servers", 15, c["mute"]))
+    # the score after each fix, by the tool's own formula
+    left_open = dict(fy)
+    path = [sy["score"]]
+    for k in changed:
+        left_open[k] = fh[k]
+        path.append(round(100 * sum(WEIGHTS[q] * v for q, v in left_open.items()) / sum(WEIGHTS.values())))
+    assert path[-1] == sh["score"]
+    fs2 = 13.5 if narrow else 16
     for x, name, s in zip(cols, ("Before", "After"), (sy, sh)):
         n = s["findings"]["high"]
         over.append(A.text(x, y_name, name, 13.5 if narrow else 15.5, c["mute"]))
-        over.append(A.text(x - 1, y_num, str(s["score"]), big, c["score"] if n else c["number"], "h", track=-.044))
         over.append(A.text(x + (74 if narrow else 94), y_num - (1 if narrow else 2), "/ 100", 13.5 if narrow else 17, c["mute"]))
-        under.append(f'<rect x="{x}" y="{y_bar}" width="{w}" height="9" rx="4.5" fill="{c["track"]}"/>' + gel.bar(x, y_bar, w * s["score"] / 100, 9, "high" if n else "brand"))
-        over.append(A.text(x, y_find, f"{n} high-risk findings", 13.5 if narrow else 16, c["risk"] if n else c["good"], "h"))
+        under.append(f'<rect x="{x}" y="{y_bar}" width="{w}" height="9" rx="4.5" fill="{c["track"]}"/>')
+        if n:
+            over += [A.text(x - 1, y_num, str(s["score"]), big, c["score"], "h", track=-.044), A.text(x, y_find, f"{n} high-risk findings", fs2, c["risk"], "h")]
+            under.append(gel.bar(x, y_bar, w * s["score"] / 100, 9, "high"))
+            continue
+        # the right side: the number runs down, the bar follows, and red leaves with the last high-risk finding
+        runs = [(t, .55, a, b) for t, a, b in zip(turn, path, path[1:])]
+        over.append(f'<g {A.comes(settled - .3, .3, "color:" + c["score"], "color:" + c["number"])} color="{c["number"]}">' + A.ticks(x - 1, y_num, runs, big, "currentColor") + "</g>")
+        size = lambda v: f"transform:scaleX({v / sh['score']:.3f})"  # noqa: E731
+        shrink = [(0, size(path[0]))]
+        for t, a, b in zip(turn, path, path[1:]):
+            shrink += [(t, size(a)), (t + .55, size(b))]
+        shrink += [(P - .7, size(path[-1])), (P - .1, size(path[0])), (P, size(path[0]))]
+        under.append(f'<g transform="translate({x} 0)"><g {A.anim(shrink)}>' + gel.bar(0, y_bar, w * s["score"] / 100, 9, "brand")
+                     + f"<g {A.goes(settled - .3)}>" + gel.bar(0, y_bar, w * s["score"] / 100, 9, "high") + "</g></g></g>")
+        over += [f"<g {A.goes(settled - .3, .2)}>" + A.text(x, y_find, f"{sy['findings']['high']} high-risk findings", fs2, c["risk"], "h") + "</g>",
+                 f"<g {A.comes(settled - .05, .3)}>" + A.text(x, y_find, f"{n} high-risk findings", fs2, c["good"], "h") + "</g>"]
     arrow(y_name - 5 if narrow else 84, 6 if narrow else 12.5, c["arrow"])
     # what changed
     over.append(f'<path d="M{left} {y_line}H{right}" stroke="{c["line"]}"/>')
@@ -571,10 +618,13 @@ def compare(d, theme: str, narrow: bool) -> str:
         ry = row0 + step * i
         py = ry + 9 if narrow else ry
         over.append(A.text(left, ry, LABEL[k], 14.5, c["label"], "m") if narrow else A.text(left, ry + 28, LABEL[k], 18, c["label"], "r"))
-        for j, (x, (kind, text)) in enumerate(zip(cols, words[k])):
-            under.append(gel.box(x, py, w, ph, 9, kind, f'class="p" style="animation-delay:{.2 + .12 * i:.2f}s"' if j else "", shadow=True))
-            over.append(A.text(x + w / 2, py + ph / 2 + fs * .36, text, fs - (.8 if narrow else 0), gel.ink(kind), "h", "middle"))
+        (x0, x1), ((was, text0), (now, text1)), t = cols, words[k], turn[i]
+        write = lambda x, text, kind: A.text(x + w / 2, py + ph / 2 + fs * .36, text, fs - (.8 if narrow else 0), gel.ink(kind), "h", "middle")  # noqa: B023,E731
+        under += [gel.box(x0, py, w, ph, 9, was, shadow=True), gel.box(x1, py, w, ph, 9, now, shadow=True), f"<g {A.goes(t, .55)}>" + gel.box(x1, py, w, ph, 9, was, shadow=True) + "</g>"]
+        over += [write(x0, text0, was), f"<g {A.goes(t, .22)}>" + write(x1, text0, was) + "</g>", f"<g {A.comes(t + .25, .3)}>" + write(x1, text1, now) + "</g>"]
+        over.append(f'<g {A.comes(t - .15, .3, "opacity:.25")}>')
         arrow(py + ph / 2, 6 if narrow else 9, c["arrow"])
+        over.append("</g>")
     # what did not
     ny = 462 if narrow else 475
     over.append(f'<path d="M{left} {ny}H{right}" stroke="{c["line"]}"/>')
@@ -598,8 +648,11 @@ def links(result) -> dict[tuple[str, str, str], str]:
 
 
 def reach(d, theme: str, narrow: bool) -> str:
-    """Agents on the left, the tools they hold in the middle, what those can reach on the right."""
+    """Agents on the left, the tools they hold in the middle, what those can reach on the right.
+    Every name is there from the start. The lines run out from the agents, each kind of access takes its
+    colour when its line arrives, then the score and the findings follow. After that it rests."""
     r = d["demo"]
+    P = 20.0
     s, fac, edges = r.summary(), factors(r), links(r)
     agents, highs = r.agents, [f for f in r.findings if f.severity == "high" and not f.suppressed]
     tools = sorted({(a, v) for a, v, _ in edges}, key=lambda t: (agents.index(t[0]), t[1] != "builtin", t[1]))
@@ -628,7 +681,7 @@ def reach(d, theme: str, narrow: bool) -> str:
         y_key = end + 34
         y_risk = y_key + 94
         H = round(y_risk + 8 + sum(22 + 17 * len(w) + 9 for w in wrapped))
-        A = Art(360, H, theme, title)
+        A = Art(360, H, theme, title, P)
     else:
         top, pitch, x0, w0, x1, w1, x2, w2, h1, h2 = 174, 37, 38, 136, 244, 208, 648, 266, 28, 31
         for i, t in enumerate(tools):
@@ -640,63 +693,86 @@ def reach(d, theme: str, narrow: bool) -> str:
         y_cap = {k: top + (end - top) * (i + .5) / len(caps) for i, k in enumerate(caps)}
         y_key = end + 34
         y_risk = y_key + 62
-        A = Art(1072, round(y_risk + 28 * len(risks) + 28), theme, title)
+        A = Art(1072, round(y_risk + 28 * len(risks) + 28), theme, title, P)
     c, gel, light = A.c, Gel(A), theme == "light"
     line = {"free": "#EC7468" if light else "#F0897D", "some": "#E5A03C" if light else "#E9B25E", "asks": "#55BD9F" if light else "#5DB99E"}
     word = {k: gel.ink(k) if light else mix(PEARL[k][7], "#FFFFFF", .1) for k in STATE}
     pen = lambda st: f'stroke="{line[st]}" ' + ('stroke-width="1.4" stroke-dasharray="4.5 4"' if st == "asks" else 'stroke-width="2.1"')  # noqa: E731
 
+    # clock
+    t_agent = {a: .2 + .35 * i for i, a in enumerate(agents)}
+    t_tool = {t: t_agent[t[0]] + .75 + .05 * i for i, t in enumerate(tools)}
+    starts = {"asks": 1.9, "some": 2.5, "free": 2.8}
+    t_line = {}
+    for st, t0 in starts.items():
+        for i, k in enumerate(sorted((k for k in edges if edges[k] == st), key=lambda k: (y_tool[k[:2]], y_cap[k[2]]))):
+            t_line[k] = t0 + .055 * i
+    run = .8
+    t_cap = {k: min(t_line[e] for e in edges if e[2] == k and edges[e] == state[k]) + run - .2 for k in caps}
+    t_score = max(t_line.values()) + run - .3
+    t_risk = t_score + .9
     # heading and score
     if narrow:
         A.add(A.text(18, 38, "What your AI", 21, c["ink"], "h"), A.text(18, 63, "agents can reach", 21, c["ink"], "h"),
               A.text(18, 91, sub[0], 13, c["ink"], "m"), A.text(18, 111, sub[1], 12.5, c["mute"]),
-              A.text(342, 54, str(s["score"]), 46, c["score"], "h", "end", -.044), A.text(342, 72, f"/ 100, {grade(s['score'])}", 12.5, c["mute"], "r", "end"))
+              A.ticks(342, 54, [(t_score, 1.1, 0, s["score"])], 46, c["score"], "end"), A.text(342 - A.width(f", {grade(s['score'])}", 12.5), 72, "/ 100", 12.5, c["mute"], "r", "end"), f"<g {A.comes(t_score + 1, .3)}>" + A.text(342, 72, f", {grade(s['score'])}", 12.5, c["mute"], "r", "end") + "</g>")
         A.add(A.text(18, 154, "Agents and tools", 12.5, c["mute"]), A.text(x2, 154, "What they reach", 12.5, c["mute"]))
     else:
         A.add(A.text(38, 58, "What your AI agents can reach", 27, c["ink"], "h"),
               A.text(38, 90, " · ".join(sub), 16.5, c["body"]),
-              A.text(1034 - A.width(" / 100", 17) - 6, 74, str(s["score"]), 58, c["score"], "h", "end", -.044), A.text(1034, 72, "/ 100", 17, c["mute"], "r", "end"),
-              A.text(1034, 98, f"blast radius, {grade(s['score'])}", 14.5, c["mute"], "r", "end"),
+              A.ticks(1034 - A.width(" / 100", 17) - 6, 74, [(t_score, 1.1, 0, s["score"])], 58, c["score"], "end"), A.text(1034, 72, "/ 100", 17, c["mute"], "r", "end"),
+              A.text(1034 - A.width(f", {grade(s['score'])}", 14.5), 98, "blast radius", 14.5, c["mute"], "r", "end"), f"<g {A.comes(t_score + 1, .3)}>" + A.text(1034, 98, f", {grade(s['score'])}", 14.5, c["mute"], "r", "end") + "</g>",
               f'<path d="M38 122H1034" stroke="{c["line"]}"/>')
         for x, name in ((x0, "Agents"), (x1, "Their tools and MCP servers"), (x2, "What those can reach")):
             A.add(A.text(x, 154, name, 14.5, c["mute"]))
     # from agent to tool
     for a, v in tools:
         y0, y = y_agent[a], y_tool[a, v]
-        A.add(f'<path d="M{x1 - 8} {y0 + 14}V{y - 6:.1f}q0 6 6 6h2" fill="none" stroke="{c["ring"]}" stroke-width="1.3"/>' if narrow else
-              f'<path d="M{x0 + w0} {y0:.1f}C{x0 + w0 + 42} {y0:.1f} {x1 - 42} {y:.1f} {x1} {y:.1f}" fill="none" stroke="{c["ring"]}" stroke-width="1.3"/>')
+        A.add(f'<path d="M{x1 - 8} {y0 + 14}V{y - 6:.1f}q0 6 6 6h2" fill="none" stroke="{c["ring"]}" stroke-width="1.3" {A.drawn(t_tool[a, v] - .6, .6)}/>' if narrow else
+              f'<path d="M{x0 + w0} {y0:.1f}C{x0 + w0 + 42} {y0:.1f} {x1 - 42} {y:.1f} {x1} {y:.1f}" fill="none" stroke="{c["ring"]}" stroke-width="1.3" {A.drawn(t_tool[a, v] - .6, .6)}/>')
     # from tool to access: every line gets its own place on both boxes, so lines never lie on each other
     order = lambda ks, at: {k: i - (len(ks) - 1) / 2 for i, k in enumerate(sorted(ks, key=at))}  # noqa: E731
     out = {t: order([k for k in edges if k[:2] == t], lambda k: y_cap[k[2]]) for t in tools}
     into = {k: order([e for e in edges if e[2] == k], lambda e: y_tool[e[:2]]) for k in caps}
+    gleams: list[str] = []
     for st in ("asks", "some", "free"):
         for k in (k for k in edges if edges[k] == st):
             a, b = x1 + w1, x2
             ya, yb = y_tool[k[:2]] + out[k[:2]][k] * 3.3, y_cap[k[2]] + into[k[2]][k] * (5 if narrow else 4.4)
             path = f'd="M{a} {ya:.1f}C{a + (b - a) * .5:.1f} {ya:.1f} {a + (b - a) * .5:.1f} {yb:.1f} {b} {yb:.1f}" fill="none"'
-            if st != "asks":  # a gap in the lines it crosses
-                A.add(f'<path {path} stroke="{c["bg"]}" stroke-width="4.2"/>')
-            A.add(f"<path {path} {pen(st)}/>")
+            t = t_line[k]
+            if st == "asks":  # already dashed, so it fades in
+                A.add(f"<path {path} {pen(st)} {A.comes(t, run)}/>")
+                continue
+            draw = A.drawn(t, run)
+            A.add(f'<path {path} stroke="{c["bg"]}" stroke-width="4.2" {draw}/>', f"<path {path} {pen(st)} {draw}/>")
+            if st == "free":  # while it rests, a faint light runs along the lines that never ask
+                w = t_risk + 2.2 + .13 * caps.index(k[2])
+                gleam = A.anim([(0, "stroke-dashoffset:.08"), (w, "stroke-dashoffset:.08"), (w + 2.6, "stroke-dashoffset:-1"), (w + 5.4, "stroke-dashoffset:-1"), (w + 5.41, "stroke-dashoffset:.08"), (w + 8, "stroke-dashoffset:-1"), (P, "stroke-dashoffset:-1")], "ease-in-out")
+                gleams.append(f'<path {path} stroke="#fff" stroke-opacity="{.6 if light else .45}" stroke-width="2.1" pathLength="1" stroke-dasharray=".08 2" stroke-dashoffset="1.5" {gleam}/>')
+    A.add(f'<g class="mo">{"".join(gleams)}</g>')
     # boxes
     for a in agents:
         y = y_agent[a]
+        A.add(f'<g {A.comes(t_agent[a], .5, "opacity:.3")}>')
         if narrow:
             A.add(gel.box(18, y - 14, 110, 28, 9, "violet"), A.text(28, y + 4.6, AGENT[a], 13, gel.ink("violet"), "h"))
         else:
             A.add(gel.box(x0, y - 21, w0, 42, 11, "violet", shadow=True), A.text(x0 + w0 / 2, y + 5.8, AGENT[a], 16.3, gel.ink("violet"), "h", "middle"))
+        A.add("</g>")
     for a, v in tools:
         y, name = y_tool[a, v], "built-in tools" if v == "builtin" else v
-        A.add(f'<rect x="{x1}" y="{y - h1 / 2:.1f}" width="{w1}" height="{h1}" rx="7" fill="{c["soft"]}" stroke="{c["hair"]}"/>',
+        A.add(f'<g {A.comes(t_tool[a, v] - .1, .4, "opacity:.45")}>', f'<rect x="{x1}" y="{y - h1 / 2:.1f}" width="{w1}" height="{h1}" rx="7" fill="{c["soft"]}" stroke="{c["hair"]}"/>',
               A.text(x1 + (8 if narrow else 12), y + (4.2 if narrow else 5.2), name, 12 if narrow else 14.8, c["label"], "m"))
         if not narrow:
             A.add(A.text(x1 + w1 - 11, y + 4.6, AGENT[a], 12.5, c["mute"], "r", "end"))
+        A.add("</g>")
     for k in caps:
         y, st = y_cap[k], state[k]
-        A.add(gel.box(x2, y - h2 / 2, w2, h2, 8, st, shadow=True))
-        if narrow:
-            A.add(A.text(x2 + 11, y - 2.6, LABEL[k], 13, gel.ink(st), "h"), A.text(x2 + 11, y + 11.8, STATE[st], 11.5, gel.ink(st)))
-        else:
-            A.add(A.text(x2 + 13, y + 5.2, CAPABILITIES[k], 14.6, gel.ink(st), "s"), A.text(x2 + w2 + 11, y + 5, STATE[st], 14, word[st], "m"))
+        name = (lambda ink: A.text(x2 + 11, y - 2.6, LABEL[k], 13, ink, "h")) if narrow else (lambda ink: A.text(x2 + 13, y + 5.2, CAPABILITIES[k], 14.6, ink, "s"))  # noqa: B023
+        word_at = A.text(x2 + 11, y + 11.8, STATE[st], 11.5, gel.ink(st)) if narrow else A.text(x2 + w2 + 11, y + 5, STATE[st], 14, word[st], "m")
+        A.add(f'<rect x="{x2}" y="{y - h2 / 2:.1f}" width="{w2}" height="{h2}" rx="8" fill="{c["soft"]}" stroke="{c["hair"]}"/>', f"<g {A.goes(t_cap[k], .4)}>{name(c['mute'])}</g>",
+              f"<g {A.comes(t_cap[k], .4)}>{gel.box(x2, y - h2 / 2, w2, h2, 8, st, shadow=True)}{name(gel.ink(st))}{word_at}</g>")
     # key
     x = 18 if narrow else 38
     for i, (st, text) in enumerate(zip(STATE, ("runs without asking you", "pre-approved for a narrow scope", "asks you first"))):
@@ -706,16 +782,18 @@ def reach(d, theme: str, narrow: bool) -> str:
         x += 0 if narrow else 37 + A.width(text, size) + 34
     # the worst of it
     left, right = (18, 342) if narrow else (38, 1034)
-    A.add(f'<path d="M{left} {y_risk - 32:.1f}H{right}" stroke="{c["line"]}"/>', A.text(left, y_risk, f"{len(highs)} high-risk findings", 14 if narrow else 16, c["risk"], "h"))
+    A.add(f'<path d="M{left} {y_risk - 32:.1f}H{right}" stroke="{c["line"]}"/>', '<g ' + A.comes(t_risk - .2, .45, "opacity:.3") + '>' + A.text(left, y_risk, f"{len(highs)} high-risk findings", 14 if narrow else 16, c["risk"], "h") + "</g>")
     y = y_risk + (24 if narrow else 30)
     wide = max(A.width(a, 14.8, "s") for a, _, _ in risks) + 18
     for i, (a, text, file) in enumerate(risks):
+        A.add(f'<g {A.comes(t_risk + .22 * i, .45, "opacity:.3")}>')
         if narrow:
             A.add(A.text(left, y, a, 12.5, c["ink"], "s"), *(A.text(left, y + 17 * (j + 1), ln, 12.5, c["body"]) for j, ln in enumerate(wrapped[i])))
             y += 22 + 17 * len(wrapped[i]) + 5
         else:
             A.add(A.text(left, y, a, 14.8, c["ink"], "s"), A.text(left + wide, y, text, 14.8, c["body"]), A.text(right, y, file, 13.5, c["mute"], "r", "end"))
             y += 28
+        A.add("</g>")
     return A.svg(card=150 if narrow else 210)
 
 
