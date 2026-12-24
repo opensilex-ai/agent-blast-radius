@@ -263,8 +263,8 @@ def html_report(scan: Scan) -> str:
     grants = []
     for g in scan.edges:
         grants.append(f'<tr><td>{e(g.agent)}</td><td>{e(g.via)}</td><td>{e(CAPABILITIES.get(g.capability, g.capability))}</td><td>{e(g.detail)}</td>'
-                      f'<td>{"<span class=\"ans asks\">Asks first</span>" if g.gated else "<span class=\"ans open\">Never asks</span>"}</td>'
-                      f'<td class="src">{e(str(g.source))}{" (inferred)" if g.confidence == "inferred" else ""}</td></tr>')
+                      + ('<td><span class="ans asks">Asks first</span></td>' if g.gated else '<td><span class="ans open">Never asks</span></td>')
+                      + f'<td class="src">{e(str(g.source))}{" (inferred)" if g.confidence == "inferred" else ""}</td></tr>')
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>agent-blast-radius report</title>
 <style>
 :root{{color-scheme:light dark;--bg:#F7F8FB;--panel:#FFFFFF;--line:#E4E8F0;--ink:#2B3245;--muted:#4B5670;--code:#3A4357;
