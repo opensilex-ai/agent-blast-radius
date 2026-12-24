@@ -35,7 +35,7 @@ The example setup scores **72 / 100, high**: 9 of 12 kinds of access need no app
 </picture>
 </p>
 
-<p align="center"><sub>The frog and its panel are a design preview. The <a href="#desktop-companion-prototype">desktop prototype</a> does the same job today with an earlier look.</sub></p>
+<p align="center"><sub>The frog and its panel are the <a href="#desktop-companion-prototype">desktop prototype</a>, drawn for this demo.</sub></p>
 
 The command needs [uv](https://docs.astral.sh/uv/) and runs straight from this repo. It prints the score and writes `blast-radius.svg` and `blast-radius.html` to the current folder. Add `--demo` to see the example setup first.
 
@@ -122,7 +122,7 @@ If it found something on your machine, a star helps other people find it.
 
 The frog in the demo is a desktop app that runs the same scan for you. It sits on your desktop, scans again when an agent's config changes, and warns you when the risk is high. Click it for the score and what to fix.
 
-The demo shows the look we are moving to. The prototype still has a neon frog and a dark panel, as in [its screenshots](desktop/README.md).
+The demo is a drawing. The app's own screenshots are in [its README](desktop/README.md).
 
 It has no installer yet, so run it from a clone, with Node 20+ and Python 3.11+:
 
