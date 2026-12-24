@@ -109,3 +109,17 @@ def test_before_and_after_words_match_the_scan():
     assert set(words.values()) == {("Never asks", "Asks first")}
     fy, fh = art.factors(d["before"]), art.factors(d["after"])
     assert sum(fy[k] != fh[k] for k in fy) == 4  # nothing else moved
+
+
+def test_the_map_shows_every_grant_and_its_alt_text_is_true():
+    art = load()
+    r = art.data()["demo"]
+    lines, fac = art.links(r), art.factors(r)
+    assert set(lines) == {(e.agent, e.via, e.capability) for e in r.edges}
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    alt = re.search(r'reach\.svg" width="880" alt="([^"]+)"', readme).group(1)
+    never = alt[alt.index("Eight never ask"):alt.index("Shell sometimes")].lower()
+    free = [art.LABEL[k].lower() for k, f in fac.items() if f >= 1]
+    assert len(free) == 8 and all(k in never for k in free)
+    assert [k for k, f in fac.items() if f == .5] == ["shell"]
+    assert [k for k, f in fac.items() if 0 < f < .5] == ["data_store", "browser"]

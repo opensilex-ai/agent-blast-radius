@@ -57,12 +57,14 @@ HIGH   ABR001 [claude-code] Prompt injection can turn into data theft without a 
 
 In plain words: a Slack message can tell the agent to read `.env` and `curl` it somewhere, and nothing in that chain asks you first. Each grant is harmless alone. Together they are a leak.
 
+Here is the whole example setup, from each agent to its tools to what those can reach:
+
 <p align="center">
 <picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/art/story-narrow-dark.svg">
-  <source media="(max-width: 600px)" srcset="docs/art/story-narrow.svg">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/art/story-dark.svg">
-  <img src="docs/art/story.svg" width="880" alt="The demo setup in five steps: 3 agents and 9 MCP servers, 11 of 12 kinds of access in reach, 9 of them without asking, one Slack message that can leak .env, and a blast radius score of 72 out of 100">
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/art/reach-narrow-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/art/reach-narrow.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/art/reach-dark.svg">
+  <img src="docs/art/reach.svg" width="880" alt="A map of the example setup. Claude Code, Codex and Cursor on the left, their built-in tools and 9 MCP servers in the middle, 11 of 12 kinds of access on the right. Eight never ask: write files, read files, credentials, code hosts, messages, docs, payments and network. Shell sometimes asks. Databases and browser ask first. Score 72 out of 100, high, with 4 high-risk findings">
 </picture>
 </p>
 
@@ -220,7 +222,7 @@ Each finding comes with the smallest config change that removes it. See [docs/fi
 
 ## How the score works
 
-Each of 12 kinds of access has a weight (shell and payments highest, reading project files lowest). Unattended access counts in full, pre-approved access with a narrow scope counts half, and access that asks first counts a fifth. The sum is scaled to 0–100. In the wheel, each slice is as wide as its weight, so the filled share of the wheel is the score. Height and colour show how freely an agent can use it: coral to the rim if it never asks, amber partway if only a narrow scope is pre-approved, short and mint green if it asks first. The weights are in [`model.py`](src/agent_blast_radius/model.py) and the reasoning is in [SPEC.md](SPEC.md).
+Each of 12 kinds of access has a weight (shell and payments highest, reading project files lowest). Unattended access counts in full, pre-approved access with a narrow scope counts half, and access that asks first counts a fifth. The sum is scaled to 0–100. In the pictures, coral never asks, amber is pre-approved for a narrow scope only, and mint asks first. The weights are in [`model.py`](src/agent_blast_radius/model.py) and the reasoning is in [SPEC.md](SPEC.md).
 
 ## Options
 

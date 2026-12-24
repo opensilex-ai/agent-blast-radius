@@ -8,11 +8,12 @@ demo and on examples/acme-api.
 
     demo       `silex-blast-radius --demo` with its real output, read in three steps, then
                the text turns into the desktop frog and a click opens the app's panel
-    story      the same scan in five short scenes
+    reach      the same scan as a map: agents, their tools, and what each tool can reach
+    story      the same scan in five short scenes (not in the README now)
     compare    examples/acme-api before and after the fixes the tool suggests, as two scores and what changed
     badge-*    the three facts under the title
 
-demo, story and compare come in four files each: a wide one for desktop, a
+demo, reach, story and compare come in four files each: a wide one for desktop, a
 narrow one laid out for phones, and a dark version of both for GitHub's dark
 theme. The README picks one with <picture>.
 
@@ -583,6 +584,141 @@ def compare(d, theme: str, narrow: bool) -> str:
     return A.svg(card=150 if narrow else 204)
 
 
+# ---------------------------------------------------------------- the map
+STATE = {"free": "Never asks", "some": "Sometimes asks", "asks": "Asks first"}
+
+
+def links(result) -> dict[tuple[str, str, str], str]:
+    """(agent, tool, kind of access) -> state, the freest one when a tool has several grants."""
+    best: dict[tuple[str, str, str], float] = {}
+    for e in result.edges:
+        k = (e.agent, e.via, e.capability)
+        best[k] = max(best.get(k, 0), _factor(e))
+    return {k: "free" if f >= 1 else "asks" if f < .5 else "some" for k, f in best.items()}
+
+
+def reach(d, theme: str, narrow: bool) -> str:
+    """Agents on the left, the tools they hold in the middle, what those can reach on the right."""
+    r = d["demo"]
+    s, fac, edges = r.summary(), factors(r), links(r)
+    agents, highs = r.agents, [f for f in r.findings if f.severity == "high" and not f.suppressed]
+    tools = sorted({(a, v) for a, v, _ in edges}, key=lambda t: (agents.index(t[0]), t[1] != "builtin", t[1]))
+    caps = [k for k in CAPABILITIES if fac[k]]
+    state = {k: "free" if fac[k] >= 1 else "asks" if fac[k] < .5 else "some" for k in caps}
+    by = {st: [LABEL[k] for k in caps if state[k] == st] for st in STATE}
+    total, free = len(CAPABILITIES), s["capabilities_without_approval"]
+    title = (f"What the agents in the example setup can reach. {', '.join(AGENT[a] for a in agents)} hold {len(tools)} tools, {s['mcp_servers']} of them MCP servers, and those reach {len(caps)} of {total} kinds of access. "
+             + " ".join(f"{STATE[st]}: {', '.join(v)}." for st, v in by.items()) + f" Score {s['score']} of 100, {grade(s['score'])}.")
+    sub = [f"{free} of {total} kinds of access without asking you", f"{len(caps)} reachable · {len(agents)} agents · {s['mcp_servers']} MCP servers"]
+    risks = [(AGENT[f.agent], f.title, f.evidence[0].file) for f in highs]
+    y_agent: dict[str, float] = {}
+    y_tool: dict[tuple[str, str], float] = {}
+    if narrow:  # each agent heads its own tools; the access sits right of them
+        wrapped = [lines_of(t, 12.5, "r", 324) for _, t, _ in risks]
+        top, x1, w1, x2, w2, h1, h2 = 172, 32, 96, 212, 130, 25, 38
+        y: float = top
+        for a in agents:
+            y_agent[a], y = y + 14, y + 42
+            for t in (t for t in tools if t[0] == a):
+                y_tool[t], y = y + h1 / 2, y + 30
+            y += 12
+        end = y - 17
+        step = (end - top - h2) / (len(caps) - 1)
+        y_cap = {k: top + h2 / 2 + step * i for i, k in enumerate(caps)}
+        y_key = end + 34
+        y_risk = y_key + 94
+        H = round(y_risk + 8 + sum(22 + 17 * len(w) + 9 for w in wrapped))
+        A = Art(360, H, theme, title)
+    else:
+        top, pitch, x0, w0, x1, w1, x2, w2, h1, h2 = 174, 37, 38, 136, 244, 208, 648, 266, 28, 31
+        for i, t in enumerate(tools):
+            y_tool[t] = top + pitch * (i + .5)
+        for a in agents:
+            own = [y_tool[t] for t in tools if t[0] == a]
+            y_agent[a] = (own[0] + own[-1]) / 2
+        end = top + pitch * len(tools)
+        y_cap = {k: top + (end - top) * (i + .5) / len(caps) for i, k in enumerate(caps)}
+        y_key = end + 34
+        y_risk = y_key + 62
+        A = Art(1072, round(y_risk + 28 * len(risks) + 28), theme, title)
+    c, gel, light = A.c, Gel(A), theme == "light"
+    line = {"free": "#EC7468" if light else "#F0897D", "some": "#E5A03C" if light else "#E9B25E", "asks": "#55BD9F" if light else "#5DB99E"}
+    word = {k: gel.ink(k) if light else mix(PEARL[k][7], "#FFFFFF", .1) for k in STATE}
+    pen = lambda st: f'stroke="{line[st]}" ' + ('stroke-width="1.4" stroke-dasharray="4.5 4"' if st == "asks" else 'stroke-width="2.1"')  # noqa: E731
+
+    # heading and score
+    if narrow:
+        A.add(A.text(18, 38, "What your AI", 21, c["ink"], "h"), A.text(18, 63, "agents can reach", 21, c["ink"], "h"),
+              A.text(18, 91, sub[0], 13, c["ink"], "m"), A.text(18, 111, sub[1], 12.5, c["mute"]),
+              A.text(342, 54, str(s["score"]), 46, c["score"], "h", "end", -.044), A.text(342, 72, f"/ 100, {grade(s['score'])}", 12.5, c["mute"], "r", "end"))
+        A.add(A.text(18, 154, "Agents and tools", 12.5, c["mute"]), A.text(x2, 154, "What they reach", 12.5, c["mute"]))
+    else:
+        A.add(A.text(38, 58, "What your AI agents can reach", 27, c["ink"], "h"),
+              A.text(38, 90, " · ".join(sub), 16.5, c["body"]),
+              A.text(1034 - A.width(" / 100", 17) - 6, 74, str(s["score"]), 58, c["score"], "h", "end", -.044), A.text(1034, 72, "/ 100", 17, c["mute"], "r", "end"),
+              A.text(1034, 98, f"blast radius, {grade(s['score'])}", 14.5, c["mute"], "r", "end"),
+              f'<path d="M38 122H1034" stroke="{c["line"]}"/>')
+        for x, name in ((x0, "Agents"), (x1, "Their tools and MCP servers"), (x2, "What those can reach")):
+            A.add(A.text(x, 154, name, 14.5, c["mute"]))
+    # from agent to tool
+    for a, v in tools:
+        y0, y = y_agent[a], y_tool[a, v]
+        A.add(f'<path d="M{x1 - 8} {y0 + 14}V{y - 6:.1f}q0 6 6 6h2" fill="none" stroke="{c["ring"]}" stroke-width="1.3"/>' if narrow else
+              f'<path d="M{x0 + w0} {y0:.1f}C{x0 + w0 + 42} {y0:.1f} {x1 - 42} {y:.1f} {x1} {y:.1f}" fill="none" stroke="{c["ring"]}" stroke-width="1.3"/>')
+    # from tool to access: every line gets its own place on both boxes, so lines never lie on each other
+    order = lambda ks, at: {k: i - (len(ks) - 1) / 2 for i, k in enumerate(sorted(ks, key=at))}  # noqa: E731
+    out = {t: order([k for k in edges if k[:2] == t], lambda k: y_cap[k[2]]) for t in tools}
+    into = {k: order([e for e in edges if e[2] == k], lambda e: y_tool[e[:2]]) for k in caps}
+    for st in ("asks", "some", "free"):
+        for k in (k for k in edges if edges[k] == st):
+            a, b = x1 + w1, x2
+            ya, yb = y_tool[k[:2]] + out[k[:2]][k] * 3.3, y_cap[k[2]] + into[k[2]][k] * (5 if narrow else 4.4)
+            path = f'd="M{a} {ya:.1f}C{a + (b - a) * .5:.1f} {ya:.1f} {a + (b - a) * .5:.1f} {yb:.1f} {b} {yb:.1f}" fill="none"'
+            if st != "asks":  # a gap in the lines it crosses
+                A.add(f'<path {path} stroke="{c["bg"]}" stroke-width="4.2"/>')
+            A.add(f"<path {path} {pen(st)}/>")
+    # boxes
+    for a in agents:
+        y = y_agent[a]
+        if narrow:
+            A.add(gel.box(18, y - 14, 110, 28, 9, "violet"), A.text(28, y + 4.6, AGENT[a], 13, gel.ink("violet"), "h"))
+        else:
+            A.add(gel.box(x0, y - 21, w0, 42, 11, "violet", shadow=True), A.text(x0 + w0 / 2, y + 5.8, AGENT[a], 16.3, gel.ink("violet"), "h", "middle"))
+    for a, v in tools:
+        y, name = y_tool[a, v], "built-in tools" if v == "builtin" else v
+        A.add(f'<rect x="{x1}" y="{y - h1 / 2:.1f}" width="{w1}" height="{h1}" rx="7" fill="{c["soft"]}" stroke="{c["hair"]}"/>',
+              A.text(x1 + (8 if narrow else 12), y + (4.2 if narrow else 5.2), name, 12 if narrow else 14.8, c["label"], "m"))
+        if not narrow:
+            A.add(A.text(x1 + w1 - 11, y + 4.6, AGENT[a], 12.5, c["mute"], "r", "end"))
+    for k in caps:
+        y, st = y_cap[k], state[k]
+        A.add(gel.box(x2, y - h2 / 2, w2, h2, 8, st, shadow=True))
+        if narrow:
+            A.add(A.text(x2 + 11, y - 2.6, LABEL[k], 13, gel.ink(st), "h"), A.text(x2 + 11, y + 11.8, STATE[st], 11.5, gel.ink(st)))
+        else:
+            A.add(A.text(x2 + 13, y + 5.2, CAPABILITIES[k], 14.6, gel.ink(st), "s"), A.text(x2 + w2 + 11, y + 5, STATE[st], 14, word[st], "m"))
+    # key
+    x = 18 if narrow else 38
+    for i, (st, text) in enumerate(zip(STATE, ("runs without asking you", "pre-approved for a narrow scope", "asks you first"))):
+        yy = y_key + (19 * i if narrow else 0)
+        size = 12.5 if narrow else 14
+        A.add(f'<path d="M{x} {yy - 4.5:.1f}h28" fill="none" {pen(st)}/>', A.text(x + 37, yy, text, size, c["mute"]))
+        x += 0 if narrow else 37 + A.width(text, size) + 34
+    # the worst of it
+    left, right = (18, 342) if narrow else (38, 1034)
+    A.add(f'<path d="M{left} {y_risk - 32:.1f}H{right}" stroke="{c["line"]}"/>', A.text(left, y_risk, f"{len(highs)} high-risk findings", 14 if narrow else 16, c["risk"], "h"))
+    y = y_risk + (24 if narrow else 30)
+    wide = max(A.width(a, 14.8, "s") for a, _, _ in risks) + 18
+    for i, (a, text, file) in enumerate(risks):
+        if narrow:
+            A.add(A.text(left, y, a, 12.5, c["ink"], "s"), *(A.text(left, y + 17 * (j + 1), ln, 12.5, c["body"]) for j, ln in enumerate(wrapped[i])))
+            y += 22 + 17 * len(wrapped[i]) + 5
+        else:
+            A.add(A.text(left, y, a, 14.8, c["ink"], "s"), A.text(left + wide, y, text, 14.8, c["body"]), A.text(right, y, file, 13.5, c["mute"], "r", "end"))
+            y += 28
+    return A.svg(card=150 if narrow else 210)
+
+
 # ---------------------------------------------------------------- the terminal
 ANSI = re.compile(r"\x1b\[([\d;]*)m")
 
@@ -1063,7 +1199,7 @@ def build() -> dict[str, str]:
     """File name -> SVG text, for every picture."""
     d, out = data(), {}
     for theme, tail in (("light", ""), ("dark", "-dark")):
-        for name, fn in (("demo", demo), ("story", story), ("compare", compare)):
+        for name, fn in (("demo", demo), ("reach", reach), ("story", story), ("compare", compare)):
             out[f"{name}{tail}.svg"] = fn(d, theme, False)
             out[f"{name}-narrow{tail}.svg"] = fn(d, theme, True)
         for name, (left, right, tint) in BADGES.items():
