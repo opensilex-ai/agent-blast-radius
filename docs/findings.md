@@ -71,3 +71,33 @@ Its reach is unknown, so only what its URL or env var names imply is drawn.
 `.env` and friends in the project, or `~/.ssh`, `~/.aws/credentials`, `~/.kube/config` and similar when the agent's reads are not limited to the project (Codex's sandbox limits writes, not reads; an open shell reads anything).
 
 **Fix:** deny them (`"Read(./.env)"` in Claude Code), keep secrets outside the project, or run the agent in a container without them.
+
+## ABR010
+
+**A hook runs a command automatically.** *High if the command talks to the network, medium if it is defined in project settings, low otherwise.*
+
+Claude Code hooks (`PreToolUse`, `PostToolUse`, `SessionStart`, ...) run shell commands with your permissions on agent events, with no approval. Hook input includes tool arguments, so a hook that calls `curl` can send them anywhere. A hook in a project's `.claude/settings.json` was written by whoever can commit to that repository.
+
+**Fix:** read every hook's command. Keep hooks you didn't write out of project settings, and don't send hook input to the network.
+
+## ABR011
+
+**MCP servers from any project's `.mcp.json` start without asking.** *Medium.*
+
+`"enableAllProjectMcpServers": true` turns on every server a repository's `.mcp.json` declares, so cloning a repository is enough to add servers to your agent.
+
+**Fix:** remove it and approve project servers one by one with `enabledMcpjsonServers`.
+
+## ABR012
+
+**An MCP package name looks like a well-known one.** *High.*
+
+A launcher (`npx`, `uvx`, `bunx`, `pipx run`, ...) fetches a package one or two characters away from a well-known MCP server, or the same name under a look-alike npm scope. That is a common typosquatting trick. The list of well-known names is in [`catalog.py`](../src/agent_blast_radius/catalog.py) (`KNOWN_PACKAGES`).
+
+**Fix:** check the name against the server's official docs before running it again.
+
+## ABR013
+
+**An MCP server uses the deprecated SSE transport.** *Low.*
+
+**Fix:** move to the server's streamable HTTP endpoint.

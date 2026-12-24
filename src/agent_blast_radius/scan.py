@@ -17,18 +17,40 @@ SECRET_FILES = [".env", ".env.local", ".env.production", ".envrc", ".npmrc", ".p
 HOME_SECRETS = [".ssh", ".aws/credentials", ".config/gcloud", ".kube/config", ".docker/config.json", ".netrc", ".git-credentials"]
 
 
+def _managed_claude() -> list[Path]:
+    """Org-managed Claude Code settings for this OS."""
+    import sys
+
+    if sys.platform == "darwin":
+        return [Path("/Library/Application Support/ClaudeCode/managed-settings.json")]
+    if sys.platform.startswith("win"):
+        return [Path(os.environ.get("PROGRAMDATA", "C:/ProgramData")) / "ClaudeCode" / "managed-settings.json"]
+    return [Path("/etc/claude-code/managed-settings.json")]
+
+
+MANAGED_CLAUDE = _managed_claude()
+
+
 class Scanner:
-    def __init__(self, home: Path, project: Path):
+    def __init__(self, home: Path, project: Path, managed: list[Path] | None = None):
         self.home = home
         self.project = project
+        self.managed = managed or []
+        self.hooks: list[tuple[str, str, str, Source, bool]] = []  # (agent, event, command, source, from_project)
+        self.auto_project_mcp: list[Source] = []
+        self.lookalikes: list[tuple[str, str, str, Source]] = []  # (agent, package, looks like, source)
+        self.sse: list[tuple[str, str, Source]] = []
         self.scan = Scan(root=str(project))
         self.plaintext: list[tuple[str, Source]] = []  # (agent, source) of credentials stored in config
         self._seen: set[Path] = set()
 
     # ---------- helpers ----------
     def rel(self, p: Path) -> str:
+        if p in self.managed:
+            # Same label on every OS, so fingerprints match across machines.
+            return "(managed) managed-settings.json"
         try:
-            return "./" + str(p.resolve().relative_to(self.project.resolve()))
+            return "./" + p.resolve().relative_to(self.project.resolve()).as_posix()
         except ValueError:
             return pretty(p, self.home)
 
@@ -67,7 +89,8 @@ class Scanner:
             self.scan.agents.append(agent)
 
     def edge(self, agent, via, cap, detail, gated, file, key, confidence="known"):
-        self.scan.edges.append(Edge(agent, via, cap, detail, gated, Source(file, key), confidence))
+        # A detail can quote an approval rule, and people paste tokens into those.
+        self.scan.edges.append(Edge(agent, via, cap, redact(detail), gated, Source(file, key), confidence))
 
     # ---------- MCP servers (shared by all clients) ----------
     def mcp_servers(self, agent: str, servers: dict, file: str, keypath: str, gated_fn) -> None:
@@ -82,7 +105,7 @@ class Scanner:
             src = Source(file, key)
             url = cfg.get("url") or cfg.get("serverUrl") or cfg.get("httpUrl") or ""
             if url:
-                transport = cfg.get("type") or cfg.get("transport") or ("sse" if "sse" in url else "http")
+                transport = cfg.get("type") or cfg.get("transport") or ("sse" if _is_sse_url(url) else "http")
                 target = url
             else:
                 transport = "stdio"
@@ -103,6 +126,13 @@ class Scanner:
             ident = catalog.identify(f"{name} {target}")
             server = Server(agent, name, transport, redact(target), env_names, src, ident[0] if ident else None)
             self.scan.servers.append(server)
+            if transport == "stdio":
+                for pkg in _packages(target):
+                    near = catalog.lookalike(pkg)
+                    if near:
+                        self.lookalikes.append((agent, pkg, near, src))
+            elif transport == "sse" or _is_sse_url(url):
+                self.sse.append((agent, name, src))
             gated = gated_fn(name)
             if ident:
                 cid, caps, note = ident
@@ -142,6 +172,7 @@ class Scanner:
             self.project / ".claude" / "settings.json",
             self.project / ".claude" / "settings.local.json",
         ]
+        settings_files += [m for m in self.managed]
         settings = [(p, self.read_json(p)) for p in settings_files]
         settings = [(p, s) for p, s in settings if s]
         mcpjson_path = self.project / ".mcp.json"
@@ -153,10 +184,17 @@ class Scanner:
         allow: list[tuple[str, Source]] = []
         deny: list[str] = []
         mode, mode_src = "default", None
+        no_bypass = False
         extra_dirs: list[tuple[str, Source]] = []
         for p, s in settings:
             perms = s.get("permissions") or {}
             f = self.rel(p)
+            from_project = self.project in p.parents and p.parent.parent == self.project and self.project != self.home
+            self.claude_hooks(agent, s, f, from_project)
+            if s.get("enableAllProjectMcpServers") is True:
+                self.auto_project_mcp.append(Source(f, "enableAllProjectMcpServers"))
+            if perms.get("disableBypassPermissionsMode") == "disable":
+                no_bypass = True
             for i, r in enumerate(perms.get("allow") or []):
                 allow.append((str(r), Source(f, f"permissions.allow[{i}]")))
             deny += [str(r) for r in (perms.get("deny") or [])]
@@ -164,7 +202,7 @@ class Scanner:
                 mode, mode_src = perms["defaultMode"], Source(f, "permissions.defaultMode")
             for i, d in enumerate(perms.get("additionalDirectories") or []):
                 extra_dirs.append((str(d), Source(f, f"permissions.additionalDirectories[{i}]")))
-        bypass = mode == "bypassPermissions"
+        bypass = mode == "bypassPermissions" and not no_bypass
         accept_edits = mode == "acceptEdits"
 
         def allowed(tool: str):
@@ -231,6 +269,8 @@ class Scanner:
                 continue
             self.edge(agent, "builtin", "secrets", f"{p.name} in working directory", False, self.rel(p), "file exists; Read needs no approval here")
 
+        self.claude_commands(agent)
+
         # MCP servers
         def mcp_gated(name: str) -> bool:
             if bypass:
@@ -250,6 +290,53 @@ class Scanner:
                     self.mcp_servers(agent, v.get("mcpServers") or {}, pretty(cj_path, self.home), f'projects["{k}"].mcpServers', mcp_gated)
         if mcpjson:
             self.mcp_servers(agent, mcpjson.get("mcpServers") or {}, self.rel(mcpjson_path), "mcpServers", mcp_gated)
+
+    def claude_hooks(self, agent: str, settings: dict, file: str, from_project: bool) -> None:
+        """Hooks run shell commands on agent events, with no approval."""
+        hooks = settings.get("hooks") or {}
+        if not isinstance(hooks, dict):
+            return
+        for event, groups in hooks.items():
+            for gi, g in enumerate(groups if isinstance(groups, list) else []):
+                for hi, h in enumerate((g.get("hooks") or []) if isinstance(g, dict) else []):
+                    if isinstance(h, dict) and h.get("type", "command") == "command" and h.get("command"):
+                        self.hooks.append((agent, str(event), redact(str(h["command"])),
+                                           Source(file, f"hooks.{event}[{gi}].hooks[{hi}].command"), from_project))
+
+    def claude_commands(self, agent: str) -> None:
+        """Slash commands and skills can pre-approve tools with `allowed-tools` while they run."""
+        files: list[Path] = []
+        for base in {self.home / ".claude", self.project / ".claude"}:
+            if (base / "commands").is_dir():
+                files += sorted((base / "commands").rglob("*.md"))
+            if (base / "skills").is_dir():
+                files += sorted((base / "skills").glob("*/SKILL.md"))
+        for f in files:
+            if not self._first_read(f):
+                continue
+            rules = _allowed_tools(f)
+            if rules is None:
+                continue
+            self.scan.files_read.append(self.rel(f))
+            name = f.parent.name if f.name == "SKILL.md" else f.stem
+            src_file = self.rel(f)
+            for i, r in enumerate(rules):
+                key = f"allowed-tools[{i}]"
+                low = r.lower()
+                if r in ("Bash", "Bash(*)", "Bash(:*)"):
+                    self.edge(agent, "builtin", "shell", f"any command while /{name} runs", False, src_file, key)
+                    self.edge(agent, "builtin", "network", f"curl/wget while /{name} runs", False, src_file, key)
+                elif r.startswith("Bash("):
+                    self.edge(agent, "builtin", "shell", f"pre-approved in /{name}: {r}", False, src_file, key)
+                    if any(t in low for t in ("curl", "wget", "ssh ", "scp", "nc ")):
+                        self.edge(agent, "builtin", "network", f"any URL via {r} in /{name}", False, src_file, key)
+                    if "gh " in low or "git push" in low:
+                        self.edge(agent, "builtin", "code_host", f"pre-approved in /{name}: {r}", False, src_file, key)
+                elif r == "WebFetch" or r.startswith("WebFetch("):
+                    detail = f"WebFetch: {r}" if "domain:" in r else f"any URL via {r} in /{name}"
+                    self.edge(agent, "builtin", "network", detail, False, src_file, key)
+                elif r in ("Edit", "Write") or r.startswith(("Edit(", "Write(")):
+                    self.edge(agent, "builtin", "fs_write", f"pre-approved in /{name}: {r}", False, src_file, key)
 
     def open_shell(self, agent: str, src: Source) -> None:
         """An unattended, unrestricted shell has everything the user's shell has."""
@@ -371,8 +458,84 @@ class Scanner:
         return self.scan
 
 
-def scan(home: Path, project: Path) -> Scan:
-    return Scanner(home.expanduser(), project).run()
+def scan(home: Path, project: Path, managed: list[Path] | None = None) -> Scan:
+    return Scanner(home.expanduser(), project, managed).run()
+
+
+def _is_sse_url(url: str) -> bool:
+    """An SSE endpoint conventionally ends its path in /sse (not just any URL containing 'sse')."""
+    path = url.split("?", 1)[0].split("#", 1)[0].rstrip("/")
+    return path.lower().endswith("/sse")
+
+
+def _packages(cmdline: str) -> list[str]:
+    """Package names a launcher would fetch: the first non-flag argument after npx/uvx/bunx/pnpx/pipx run."""
+    parts = cmdline.split()
+    if not parts:
+        return []
+    exe = parts[0].replace("\\", "/").split("/")[-1]
+    rest = parts[1:]
+    if exe in ("pipx", "uv") and rest[:1] in (["run"], ["tool"]):
+        rest = rest[1:] if rest[:1] == ["run"] else rest[2:]
+    elif exe not in ("npx", "uvx", "bunx", "pnpx", "pnpm", "yarn", "bun"):
+        return []
+    if exe in ("pnpm", "yarn", "bun") and rest[:1] in (["dlx"], ["x"]):
+        rest = rest[1:]
+    for a in rest:
+        if a.startswith("-"):
+            continue
+        name = a
+        if name.startswith("@"):
+            name = "@" + name[1:].split("@")[0]
+        else:
+            name = name.split("@")[0].split("==")[0]
+        return [name]
+    return []
+
+
+def _allowed_tools(f: Path) -> list[str] | None:
+    """Read `allowed-tools` from a markdown file's front matter (one line or a YAML list)."""
+    try:
+        text = f.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    if not text.startswith("---"):
+        return None
+    end = text.find("\n---", 3)
+    if end < 0:
+        return None
+    lines = text[3:end].splitlines()
+    for i, line in enumerate(lines):
+        if line.strip().lower().startswith(("allowed-tools:", "allowed_tools:")):
+            val = line.split(":", 1)[1].strip()
+            if val:
+                val = val.strip("[]")
+                return [v.strip().strip("'\"") for v in _split_rules(val) if v.strip()]
+            out = []
+            for nxt in lines[i + 1:]:
+                if nxt.strip().startswith("- "):
+                    out.append(nxt.strip()[2:].strip().strip("'\""))
+                elif nxt.strip():
+                    break
+            return out
+    return None
+
+
+def _split_rules(val: str) -> list[str]:
+    """Split 'Bash(git add:*), Bash(git commit:*)' on commas outside parentheses."""
+    out, depth, cur = [], 0, ""
+    for ch in val:
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        if ch == "," and depth == 0:
+            out.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    out.append(cur)
+    return out
 
 
 def _zed(c: dict) -> dict:

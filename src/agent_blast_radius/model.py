@@ -91,6 +91,8 @@ class Finding:
     why: str
     evidence: list[Source] = field(default_factory=list)
     fix: str = ""  # the smallest config change that removes the finding
+    fingerprint: str = ""  # stable across runs; used by --baseline and SARIF
+    suppressed: bool = False  # True if the fingerprint is in the --baseline file
 
 
 @dataclass
@@ -140,5 +142,6 @@ class Scan:
             "edges": len(self.edges),
             "edges_with_source": sum(1 for e in self.edges if e.source.file and e.source.key),
             "score": self.score(),
-            "findings": {s: sum(1 for f in self.findings if f.severity == s) for s in ("high", "medium", "low")},
+            "findings": {s: sum(1 for f in self.findings if f.severity == s and not f.suppressed) for s in ("high", "medium", "low")},
+            "suppressed": sum(1 for f in self.findings if f.suppressed),
         }

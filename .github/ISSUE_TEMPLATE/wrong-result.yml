@@ -4,7 +4,7 @@ labels: ["bug"]
 body:
   - type: textarea
     id: output
-    attributes: {label: "The lines that are wrong, from `agent-blast-radius --share --no-color --no-files`. Take out names, paths and keys first: --share does not hide all of them.", render: text}
+    attributes: {label: "Output of `agent-blast-radius --share --no-color --no-files`", render: text}
     validations: {required: true}
   - type: textarea
     id: expected
