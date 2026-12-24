@@ -7,7 +7,7 @@ states, scores and terminal text all come from running the tool on its bundled
 demo and on examples/acme-api.
 
     demo       `silex-blast-radius --demo` with its real output, read in three steps, then
-               the text turns into the desktop frog and a click opens the app's panel
+               its rows become bars, the bars become the desktop frog and a click opens the app's panel
     reach      the same scan as a map: agents, their tools, and what each tool can reach
     story      the same scan in five short scenes (not in the README now)
     compare    examples/acme-api before and after the fixes the tool suggests, as two scores and what changed
@@ -72,15 +72,14 @@ PEARL = {
     "violet": ("#E6E6FE", "#EFEDFE", "#F5F0FE", "#EADFFD", "#DCCDFB", "#D2C0F9", "#CDBAF8", "#C5B4F8", "#C2BCF9", "#C8CEFB", "#DADFFC"),
     "blue": ("#EDE5FE", "#EEEEFE", "#ECF5FE", "#DDEBFE", "#CBE0FD", "#C0D8FC", "#B8D2FB", "#B0CCFA", "#B2D4F8", "#BFE2F6", "#D3EDF6"),
 }
-INK = {"free": "#6E2207", "some": "#6B3F04", "asks": "#0A5238", "high": "#560518", "violet": "#4B2F96", "blue": "#244787"}
-EDGE = {"free": "#F58F86", "some": "#F3B45C", "asks": "#62CDB0", "high": "#F0607C", "violet": "#A98BF2", "blue": "#7FA8F2"}
+PEARL |= {"lilac": PEARL["violet"], "sky": PEARL["blue"]}  # the same two, light in dark mode too: for the loose bars
+INK = {"free": "#6E2207", "some": "#6B3F04", "asks": "#0A5238", "high": "#560518", "violet": "#4B2F96", "blue": "#244787", "lilac": "#4B2F96", "sky": "#244787"}
+EDGE = {"free": "#F58F86", "some": "#F3B45C", "asks": "#62CDB0", "high": "#F0607C", "violet": "#A98BF2", "blue": "#7FA8F2", "lilac": "#A98BF2", "sky": "#7FA8F2"}
 # Dark mode: the same blocks, a touch dimmer. Buttons and badges turn deep instead, with pale words.
 DEEP = {"violet": (("#2B2650", "#3A2F6A", "#4C3D85", "#3B3A78"), "#E0D5FC"), "blue": (("#25294F", "#27406B", "#2F5288", "#2A5272"), "#D2E2FC"),
         "green": (("#24304A", "#1E4A44", "#28604F", "#25565C"), "#C9F3E3")}
 # Score bars: along the bar, from the hue to a paler neighbour.
 BAR = {"high": ("#F47576", "#F6AAB1"), "brand": ("#AB75FA", "#80A7FA"), "low": ("#62D0AE", "#A5E8D2"), "moderate": ("#F7BC58", "#FDDD9F")}
-# Small loose pieces: the packed terminal rows and the puff.
-BITS = ("#C9A6FB", "#9DB9FB", "#FBB7A6", "#A5E8D2", "#F3B5DB", "#FDD68F")
 LABEL = {
     "shell": "Shell", "fs_write": "Write files", "fs_read": "Read files", "secrets": "Credentials", "code_host": "Code hosts",
     "messaging": "Messages", "data_store": "Databases", "docs": "Docs", "cloud": "Cloud", "payments": "Payments",
@@ -834,9 +833,10 @@ class Mascot:
     changes: risk is only the status dot at its lower right, coral with an exclamation mark for high."""
 
     W, H = 384, 432  # one frame, with the body standing at y = 368 and centred on x = 183
-    MID = (183, 215)
-    STEPS = 15
     DOT = (269, 317, 41)  # centre and radius of the status dot
+    # its outline, measured from calm.webp: height, left edge, right edge
+    EDGE = ((42, 128, 172), (52, 113, 190), (64, 104, 271), (76, 98, 281), (100, 93, 290), (124, 86, 293), (148, 73, 299), (172, 60, 307), (196, 50, 315), (220, 45, 320),
+            (244, 43, 322), (268, 47, 322), (292, 54, 318), (316, 67, 310), (340, 88, 291), (352, 105, 264), (366, 140, 226))
 
     def __init__(self, art: Art):
         self.a = art
@@ -860,11 +860,16 @@ class Mascot:
     def high(self, ground: str) -> str:
         return self.calm() + self.dot(ground)
 
-    def morph(self, t: float, dur: float) -> str:
-        """Cloud to ball to frog, played once from time t."""
-        n = self.STEPS
-        fr = [(0, "transform:none")] + [(t + dur * i / n, f"transform:translateX({-self.W * i}px)") for i in range(1, n)]
-        return f'<svg width="{self.W}" height="{self.H}" viewBox="0 0 {self.W} {self.H}"><g {self.a.anim(fr, "steps(1,end)")}>{self._image("morph", n)}</g></svg>'
+    def slices(self, n: int) -> list[tuple[float, float, float, float]]:
+        """The body cut into n level bars: x, y, width, height."""
+        top, step, out = self.EDGE[0][0] - 2, (self.EDGE[-1][0] - self.EDGE[0][0] + 4) / n, []
+        for i in range(n):
+            y = min(self.EDGE[-1][0], max(self.EDGE[0][0], top + step * (i + .5)))
+            (y0, a0, b0), (y1, a1, b1) = next((p, q) for p, q in zip(self.EDGE, self.EDGE[1:]) if p[0] <= y <= q[0])
+            f = (y - y0) / (y1 - y0)
+            a, b = a0 + (a1 - a0) * f, b0 + (b1 - b0) * f
+            out.append((a, top + step * i + step * .09, b - a, step * .82))
+        return out
 
     def tray(self, x: float, y: float, size: float, high: bool) -> str:
         """The menu bar icon. At this size the dot is plain."""
@@ -972,7 +977,7 @@ def terminal(A: Art, d, narrow: bool) -> tuple:
     screen at the end, so the next scene can pick it up from there."""
     out = render.terminal(d["demo"], color=True).split("\n")
     out += ["Wrote blast-radius.svg and blast-radius.html (demo data)", "Posting it? Add --share to hide paths, hosts and names."]
-    P = 19.0
+    P = 8.9
     cmd = "silex-blast-radius --demo"
     if narrow:
         pad, size, lh, bar, foot = 14, 11, 17, 34, 62
@@ -981,7 +986,8 @@ def terminal(A: Art, d, narrow: bool) -> tuple:
     c, cw = A.c, size * .6
     cols = int((A.W - 2 * pad) / cw)
     grants = {f"  {t}" for t in ("limited", "asks first", "no approval")}
-    say = {"no approval": Gel(A).ink("free"), "limited": Gel(A).ink("some"), "asks first": Gel(A).ink("asks")} if c["bg"] == "#FFFFFF" else {"no approval": "#FBBBA9", "limited": "#FDD68F", "asks first": "#A5E8D2"}
+    gel = Gel(A)
+    say = {"no approval": gel.ink("free"), "limited": gel.ink("some"), "asks first": gel.ink("asks")}
     colour = {"0": c["body"], "1": c["ink"], "31": say["no approval"], "1;31": c["risk"], "33": say["limited"], "1;33": say["limited"], "90": c["mute"], "32": c["good"], "1;32": c["good"]}
     rows, src = [], []
     for i, line in enumerate(out):
@@ -1000,9 +1006,9 @@ def terminal(A: Art, d, narrow: bool) -> tuple:
     lead = 2  # prompt and a blank line
     vis = int((bottom - y0) / lh)
     # clock
-    t_type, t_out = .5, 2.5
-    t_rows = 5.2
-    t_scroll, t_find = 10.0, 11.6
+    t_type, t_out = .3, 1.55
+    t_rows = 3.2
+    t_scroll, t_find = 5.5, 6.3
     assert i_find + lead > vis
     shift = -(i_find + lead) * lh
 
@@ -1020,24 +1026,23 @@ def terminal(A: Art, d, narrow: bool) -> tuple:
     def y_of(i: int) -> float:
         return y0 + (i + lead) * lh
 
-    def band(a: int, b: int, t0: float, t1: float) -> str:
-        return (f'<rect opacity="0" {A.anim([(0, "opacity:0"), (t0, "opacity:0"), (t0 + .4, "opacity:1"), (t1, "opacity:1"), (t1 + .4, "opacity:0"), (P, "opacity:0")])} '
-                f'x="{pad - 10}" y="{y_of(a) - lh * .72 - 1:.1f}" width="{A.W - 2 * pad + 20}" height="{(b - a + 1) * lh + 1:.1f}" rx="6" fill="{c["risk"]}" fill-opacity=".08"/>')
+    def band(a: int, b: int, t0: float, t1: float, kind: str, strength: float) -> str:
+        """A pearl block behind the rows that matter now."""
+        fade = A.anim([(0, "opacity:0"), (t0, "opacity:0"), (t0 + .3, "opacity:1"), (t1, "opacity:1"), (t1 + .25, "opacity:0"), (P, "opacity:0")])
+        return f'<g opacity="0" {fade}><g opacity="{strength}">' + gel.box(pad - 10, y_of(a) - lh * .72 - 1, A.W - 2 * pad + 20, (b - a + 1) * lh + 1, 7, kind) + "</g></g>"
 
-    A.add(band(i_score, i_agent - 2, 3.0, t_rows - .4))
-    green = c["good"]
-    A.add(f'<rect opacity="0" {A.anim([(0, "opacity:0"), (t_find + 2.6, "opacity:0"), (t_find + 3.0, "opacity:1"), (P - .4, "opacity:1"), (P, "opacity:0")])} '
-          f'x="{pad - 10}" y="{y_of(i_fix) - lh * .72 - 1:.1f}" width="{A.W - 2 * pad + 20}" height="{(i_next - i_fix) * lh + 1:.1f}" rx="6" fill="{green}" fill-opacity=".09"/>')
+    A.add(band(i_score, i_agent - 2, 1.85, t_rows - .3, "high", .3 if gel.light else .16))
+    A.add(band(i_fix, i_next - 1, t_find + .45, P - .3, "asks", .85 if gel.light else .16))
     # prompt, typed one letter at a time
     A.add(A.text(pad, y0, "$", size, c["good"], "b"))
     for k, ch in enumerate(cmd):
         if ch != " ":
-            t = t_type + k * .06
+            t = t_type + k * .042
             A.add(f'<g {A.anim([(0, "opacity:0"), (t, "opacity:0"), (t + .01, "opacity:1"), (P - .02, "opacity:1"), (P, "opacity:0")], "linear")}>'
                   + A.text(pad + (k + 2) * cw, y0, ch, size, c["ink"], "b") + "</g>")
     # cursor
     tcur = [(0, "opacity:1;transform:none"), (t_type, "opacity:1;transform:none")]
-    end = t_type + len(cmd) * .06
+    end = t_type + len(cmd) * .042
     tcur += [(end, f"opacity:1;transform:translateX({len(cmd) * cw:.1f}px)"), (t_out - .02, f"opacity:1;transform:translateX({len(cmd) * cw:.1f}px)"), (t_out, "opacity:0"), (P - .02, "opacity:0"), (P, "opacity:1;transform:none")]
     A.add(f'<rect class="mo {A.anim(tcur, "linear")[7:-1]}" x="{pad + 2 * cw:.1f}" y="{y0 - size * .85:.1f}" width="{cw:.1f}" height="{size * 1.1:.1f}" fill="{c["ink"]}" fill-opacity=".8"/>')
     # output
@@ -1045,9 +1050,9 @@ def terminal(A: Art, d, narrow: bool) -> tuple:
         if not plain_rows[i].strip() or i > i_find + vis + 1:
             continue
         if i < i_agent:
-            t = t_out + .12 * i
+            t = t_out + .05 * i
         elif i < i_block:
-            t = t_rows + .16 * (i - i_agent)
+            t = t_rows + .07 * (i - i_agent)
         else:
             t = t_scroll - .4
         g, x = "", 0
@@ -1064,29 +1069,33 @@ def terminal(A: Art, d, narrow: bool) -> tuple:
             if run.strip():
                 bold = code.startswith("1") or run.strip() in ("HIGH", "MEDIUM", "LOW")
                 lpad = len(run) - len(run.lstrip())
-                col = c["risk"] if run.strip() == "HIGH" else say.get(run.strip(), colour[code])
+                kind = {"HIGH": "high", "no approval": "free", "limited": "some", "asks first": "asks"}.get(run.strip())
+                if kind:  # the answer sits on a small pearl block of its own colour
+                    g += gel.box(pad + (x + lpad) * cw - 4, y_of(i) - size * .95, len(run.strip()) * cw + 8 - 2 * (kind == "high"), size * 1.35, 5, kind)
+                col = gel.ink(kind) if kind else colour[code]
                 g += A.text(pad + (x + lpad) * cw, y_of(i), run.strip(), size, col, "b" if bold else "c")
             x = e
         # rows above the findings leave once they have scrolled away, which also saves drawing them
-        A.add(f"<g {A.show(t, t_find + .3 if i < i_find else P, 0, .25, still=True)}>{g}</g>")
+        A.add(f"<g {A.show(t, t_find + .2 if i < i_find else P, 0, .2, still=True)}>{g}</g>")
     A.add("</g>")
     # one finding at a time: the rest of the list steps back
-    A.add(f'<g clip-path="url(#v)"><rect opacity="0" {A.anim([(0, "opacity:0"), (t_find, "opacity:0"), (t_find + .7, "opacity:1"), (P - .4, "opacity:1"), (P, "opacity:0")])} '
+    A.add(f'<g clip-path="url(#v)"><rect opacity="0" {A.anim([(0, "opacity:0"), (t_find, "opacity:0"), (t_find + .5, "opacity:1"), (P - .4, "opacity:1"), (P, "opacity:0")])} '
           f'x="1" y="{y_of(i_next) + shift - lh * .72:.1f}" width="{A.W - 2}" height="{A.H}" fill="{c["bg"]}" fill-opacity=".72"/></g>')
     if narrow:  # grant lines run past the edge of a phone; say so with a fade
         A.add(f'<rect x="{A.W - 27}" y="{y_of(i_agent):.1f}" width="26" height="{bottom - y_of(i_agent):.1f}" fill="url(#e)" {A.anim([(0, "opacity:0"), (t_rows, "opacity:0"), (t_rows + .3, "opacity:1"), (t_scroll, "opacity:1"), (t_scroll + .8, "opacity:0"), (P, "opacity:0")])} opacity="0"/>')
     A.add(f'<rect x="1" y="{bottom - 34}" width="{A.W - 2}" height="34" fill="url(#f)"/></g>')
     # what to look at, one line at a time
     A.add(f'<path d="M.5 {bottom}H{A.W - .5}" stroke="{c["hair"]}"/>')
-    cuts = [0, t_rows - .3, t_scroll + .6, P]
+    cuts = [0, t_rows - .2, t_scroll + .4, P]
     caps = ["One command. Nothing leaves your machine.", "What each agent can do, and whether it asks.", "Each risk, where it comes from, and the fix."]
     for k, t in enumerate(caps):
         A.add(f"<g {A.show(cuts[k] + (.1 if k else 0), cuts[k + 1], 5, still=k == 1)}>" + A.text(pad, bottom + (28 if narrow else foot / 2 + 5), t, 13.5 if narrow else 15, c["ink"], "m") + "</g>")
     seg = 104 if narrow else 40
     A.progress(pad if narrow else A.W - pad - 3 * seg - 12, bottom + (44 if narrow else foot / 2 - 1), cuts, seg)
     seen = [(rows[i], pad, y_of(i) + shift, i >= i_next) for i in range(i_find, len(rows)) if y_of(i) + shift < bottom + lh * .3 and plain_rows[i].strip()]
-    band_at = (pad - 10, y_of(i_fix) + shift - lh * .72 - 1, A.W - 2 * pad + 20, (i_next - i_fix) * lh + 1)
-    return seen, band_at, colour, size, lh, bar, foot
+    fix = range(i_fix, i_next)
+    seen = [(row, x, y, dim, next((i for i in fix if rows[i] is row), None) is not None) for row, x, y, dim in seen]
+    return seen, colour, size, bar
 
 
 def row_art(A: Art, row, size: float, colour: dict) -> str:
@@ -1102,139 +1111,109 @@ def row_art(A: Art, row, size: float, colour: dict) -> str:
             g += (f'<path d="M{ax + 1.2:.1f} {-size * .7:.1f}V{-size * .28:.1f}H{ax + cw:.1f}m-2.6-2.4l2.6 2.4l-2.6 2.4" fill="none" stroke="{colour[code]}" stroke-width="1.1"/>')
             run = run.replace("↳", " ")
         if run.strip():
-            bold = code.startswith("1") or run.strip() in ("HIGH", "MEDIUM", "LOW")
-            g += A.text((x + len(run) - len(run.lstrip())) * cw, 0, run.strip(), size, A.c["risk"] if run.strip() == "HIGH" else colour[code], "b" if bold else "c")
+            at, high = (x + len(run) - len(run.lstrip())) * cw, run.strip() == "HIGH"
+            if high:
+                g += Gel(A).box(at - 4, -size * .95, len(run.strip()) * cw + 6, size * 1.35, 5, "high")
+            g += A.text(at, 0, run.strip(), size, Gel(A).ink("high") if high else colour[code], "b" if high or code.startswith("1") else "c")
         x = e
     return g
 
 
 def demo(d, theme: str, narrow: bool) -> str:
-    """First the full-frame terminal, start to finish. Then its text packs together and, with a puff,
-    becomes the frog on the desktop. A click on the frog opens the app's panel."""
+    """First the full-frame terminal. Its rows turn into coloured bars, the bars gather into the shape of
+    the frog and fade into it. A circle is drawn round the frog and opens into the desktop, where the frog
+    sits in the lower right. A click opens the app's panel."""
     r = d["demo"]
-    s, L = r.summary(), strings()
-    P, S = 33.0, 18.6  # whole loop, and where the terminal scene hands over
+    s = r.summary()
+    P, S = 18.6, 8.6  # whole loop, and where the terminal scene hands over
     title = (f"silex-blast-radius --demo runs in a terminal: blast radius score {s['score']} of 100, every kind of access each agent has, and the findings with their fixes. "
-             f"Then the text packs together and puffs into a small cloud that becomes the Silex frog on a desktop. A click on the frog opens its panel: {s['score']} of 100, {grade(s['score'])}, and what to fix.")
-    A = Art(360, 470, theme, title, P) if narrow else Art(880, 520, theme, title, P)
+             f"Then the text turns into coloured bars that gather and become the Silex frog. A circle is drawn round it and it becomes a desktop pet. A click on the frog opens its panel: {s['score']} of 100, {grade(s['score'])}, and what to fix.")
+    A = Art(360, 560, theme, title, P) if narrow else Art(880, 520, theme, title, P)
     c = A.c
-
-    # the desktop waits behind the terminal
     foot = 62 if narrow else 56
     stage = A.H - foot
+    # clock: rows to bars, bars gather, frog, circle, desktop, corner, warning, click
+    t_bar, t_in = S + .32, S + 1.1
+    t_fade, t_frog = S + 1.35, S + 2.0
+    t_ring, t_shut = t_frog + .2, t_frog + .95
+    t_desk = t_shut + .7
+    t_side = t_desk + .1
+    t_red = t_side + .85
+    click = t_red + .95
+    # the frog: in the middle when it forms, a fifth smaller in the corner of the desktop
+    F, pan = ([(180, 324, 119), (290, 484, 95)], (16, 34, 390, 400, .84)) if narrow else ([(440, 326, 144), (778, 446, 115)], (190, 31, 526, 462, .92))
+    spots = [Mascot.at(*f) for f in F]
+    fx, fy, k = spots[0]
+    pet, gel = Mascot(A), Gel(A)
+
     after = A.anim([(0, "opacity:0"), (S, "opacity:0"), (S + .01, "opacity:1"), (P - .5, "opacity:1"), (P, "opacity:0")], "linear")
     A.add(f'<g {after}><clipPath id="ds"><path d="M1 {stage}V12A11 11 0 0 1 12 1H{A.W - 12}A11 11 0 0 1 {A.W - 1} 12V{stage}Z"/></clipPath><g clip-path="url(#ds)">'
-          f'<rect width="{A.W}" height="{stage}" fill="{c["desk"]}"/><rect width="{A.W}" height="26" fill="{c["bg"]}"/><path d="M0 26.5H{A.W}" stroke="{c["hair"]}"/>')
-    for x, w in ((14, 12), (36, 34), (78, 26), (112, 30)):
-        A.add(f'<rect x="{x}" y="10" width="{w}" height="6" rx="3" fill="{c["ring"]}"/>')
-    slot = len(A.o)  # the terminal is drawn before the frog scene but sits on top of the desktop
+          f'<rect width="{A.W}" height="{stage}" fill="{c["bg"]}"/>')
+    slot = len(A.o)  # the terminal is drawn before the frog scene but sits on top of it
     A.add("")
     start = len(A.o)
     A.add(f'<g opacity="0" {A.anim([(0, "opacity:1"), (S, "opacity:1"), (S + .01, "opacity:0"), (P - .5, "opacity:0"), (P, "opacity:1")], "linear")}>'
           f'<rect x="1" y="1" width="{A.W - 2}" height="{A.H - 2}" rx="11" fill="{c["bg"]}"/>')
-    seen, band, colour, size, lh, bar, _foot = terminal(A, d, narrow)
+    seen, colour, size, bar = terminal(A, d, narrow)
     A.add("</g>")
     term, A.o = A.o[start:], A.o[:slot]
 
-    # frog: in the middle when it appears, then to the side for the click
-    if narrow:
-        F = [(180, 372, 170), (240, 378, 132)]
-        pan, note, bub = (16, 30, 390, 442, .84), (24, 38, 312), (24, 116)
-    else:
-        F = [(440, 418, 206), (740, 426, 146)]
-        pan, note, bub = (120, 31, 526, 462, .92), (520, 42, 336), (152, 150)
-    spots = [Mascot.at(*f) for f in F]
-    fx, fy, k = spots[0]
-    mx, my = fx + Mascot.MID[0] * k, fy + Mascot.MID[1] * k
-    t_pack, t_go, shut = S + .75, S + 1.05, S + 1.62
-    t_frog = shut + 1.05  # the cloud has become the frog
-    t_red = t_frog + .95
-    t_say = t_red + .8
-    t_side, click = t_say + 2.6, t_say + 3.7
-
-    # the terminal's own window closes in around the text
-    cx, cy = A.W / 2, stage / 2 + 6
-    mini = lambda q, o: f"opacity:{o};transform:translate({cx * (1 - q):.1f}px,{cy * (1 - q):.1f}px) scale({q})"  # noqa: E731
-    box = A.anim([(0, mini(1, 1)), (S, mini(1, 1)), (S + .55, mini(.6, 1)), (t_go - .1, mini(.34, 0)), (P, mini(.34, 0))], "cubic-bezier(.5,0,.3,1)")
-    A.add(f'<g opacity="0" {box}><rect x=".5" y=".5" width="{A.W - 1}" height="{stage - .5}" rx="11.5" fill="{c["bg"]}" stroke="{c["hair"]}"/>'
-          f'<path d="M.5 {bar}V12A11.5 11.5 0 0 1 12 .5H{A.W - 12}A11.5 11.5 0 0 1 {A.W - .5} 12V{bar}Z" fill="{c["soft"]}" stroke="{c["hair"]}"/>'
+    # the window's own bar steps back
+    A.add(f'<g opacity="0" {A.anim([(0, "opacity:1"), (S + .1, "opacity:1"), (S + .6, "opacity:0"), (P, "opacity:0")])}><path d="M.5 {bar}V12A11.5 11.5 0 0 1 12 .5H{A.W - 12}A11.5 11.5 0 0 1 {A.W - .5} 12V{bar}Z" fill="{c["soft"]}" stroke="{c["hair"]}"/>'
           + "".join(f'<circle cx="{(14 if narrow else 26) + 4 + 16 * i}" cy="{bar / 2 + .5}" r="4.5" fill="none" stroke="{c["ring"]}" stroke-width="1.5"/>' for i in range(3))
-          + A.text(A.W / 2, bar / 2 + 4.5, "acme-api", 12.5, c["mute"], "m", "middle")
-          + f'<g {A.anim([(0, "opacity:1"), (S, "opacity:1"), (S + .3, "opacity:0"), (P, "opacity:0")])}><rect x="{band[0]}" y="{band[1]:.1f}" width="{band[2]}" height="{band[3]:.1f}" rx="6" fill="{c["good"]}" fill-opacity=".09"/></g></g>')
-    # every row on screen: shrink with the window, pack into a solid block, vanish into one point
-    n, cw = len(seen), size * .6
-    for i, (row, X, Y, dim) in enumerate(seen):
+          + A.text(A.W / 2, bar / 2 + 4.5, "acme-api", 12.5, c["mute"], "m", "middle") + "</g>")
+    # the circle: drawn round the frog, then it opens and is the desktop
+    R, mx, my = 214 * k, fx + 183 * k, fy + 208 * k
+    far = math.hypot(max(mx, A.W - mx), max(my, stage - my)) / R + .1
+    A.images["ring"] = f'<linearGradient id="ring" x2="1" y2="1"><stop stop-color="{BAR["brand"][0]}"/><stop offset="1" stop-color="{BAR["brand"][1]}"/></linearGradient>'
+    disc = A.anim([(0, "opacity:0;transform:scale(1)"), (t_shut - .25, "opacity:0;transform:scale(1)"), (t_shut + .1, "opacity:1;transform:scale(1)"), (t_desk, f"opacity:1;transform:scale({far:.2f})"), (P, f"opacity:1;transform:scale({far:.2f})")], "cubic-bezier(.5,0,.4,1)")
+    draw = A.anim([(0, "opacity:0;stroke-dashoffset:1"), (t_ring - .01, "opacity:0;stroke-dashoffset:1"), (t_ring, "opacity:1;stroke-dashoffset:1"), (t_shut, "opacity:1;stroke-dashoffset:0"), (t_shut + .12, "opacity:1;stroke-dashoffset:0"),
+                   (t_shut + .4, "opacity:0;stroke-dashoffset:0"), (P, "opacity:0;stroke-dashoffset:0")], "cubic-bezier(.4,0,.3,1)")
+    A.add(f'<g transform="translate({mx:.1f} {my:.1f})"><circle r="{R:.1f}" fill="{c["desk"]}" transform="scale({far:.2f})" {disc}/>'
+          f'<g transform="rotate(-90)"><circle r="{R:.1f}" fill="none" stroke="url(#ring)" stroke-width="3.5" stroke-linecap="round" pathLength="1" stroke-dasharray="1 1" opacity="0" {draw}/></g></g>')
+    # menu bar, with the app's tray frog and later the score
+    A.add(f'<g {A.show(t_desk - .25, P, -10, .35, still=True)}><rect width="{A.W}" height="26" fill="{c["bg"]}"/><path d="M0 26.5H{A.W}" stroke="{c["hair"]}"/>'
+          + "".join(f'<rect x="{x}" y="10" width="{w}" height="6" rx="3" fill="{c["ring"]}"/>' for x, w in ((14, 12), (36, 34), (78, 26), (112, 30)))
+          + f'<g {A.show(0, t_red + .2, still=False)}>' + pet.tray(A.W - 60, 2, 23, False) + "</g>"
+          + f'<g {A.show(t_red, P, still=True)}>' + pet.tray(A.W - 60, 2, 23, True) + A.text(A.W - 14, 17.5, str(s["score"]), 12, c["ink"], "s", "end") + "</g></g>")
+
+    # every row on screen turns into a bar where it stands; the bars gather as level slices of the frog
+    kinds, cw, bars = ("lilac", "free", "some", "sky", "asks"), size * .6, []
+    for i, ((row, X, Y, dim, fix), (u, v, w1, h1)) in enumerate(zip(seen, pet.slices(len(seen)))):
         plain = "".join(ch for ch, _ in row)
         lead = len(plain) - len(plain.lstrip())
-        soft = BITS
-        tone = c["risk_mark"] if "HIGH" in plain or "loop" in plain else c["beam"] if "fix:" in plain or row[-1][1] == "32" else soft[i % len(soft)]
-        w = (len(plain.rstrip()) - lead) * cw
-        dy = i - (n - 1) / 2
-        to = lambda u, v, sx, sy, o=1: f"opacity:{o};transform:translate({u - X:.1f}px,{v - Y:.1f}px) scale({sx},{sy})"  # noqa: B023,E731
-        q = .6
-        near = to(cx + (X - cx) * q, cy + (Y - cy) * q, q, q)
-        block = to(mx - (lead * cw + w / 2) * .42, my + dy * lh * .2 + size * .16, .42, .42)
-        go = t_go + .014 * (n / 2 - abs(dy))  # the outside goes first
-        a = A.anim([(0, "opacity:0;transform:none"), (S, "opacity:0;transform:none"), (S + .01, "opacity:1;transform:none"), (S + .55, near), (t_go - .05, block), (go, block),
-                    (go + .34, to(mx, my, .02, .1)), (go + .35, to(mx, my, .02, .1, 0)), (P, "opacity:0;transform:none")], "cubic-bezier(.5,0,.3,1)")
-        lit = A.anim([(0, "opacity:.28"), (S, "opacity:.28"), (S + .4, "opacity:1"), (P, "opacity:1")]) if dim else ""
-        solid = A.anim([(0, "opacity:0"), (t_pack - .15, "opacity:0"), (t_go - .05, "opacity:1"), (P, "opacity:1")], "linear")
-        A.add(f'<g transform="translate({X} {Y:.1f})"><g opacity="0" {a}><g {lit}>{row_art(A, row, size, colour)}</g>'
-              f'<rect x="{lead * cw:.1f}" y="{-size * .8:.1f}" width="{w:.1f}" height="{size:.1f}" rx="{size / 2:.1f}" fill="{tone}" opacity="0" {solid}/></g></g>')
+        w0 = (len(plain.rstrip()) - lead) * cw
+        w0 = min(w0, A.W - X - lead * cw - 10)
+        kind = "high" if "HIGH" in plain else "asks" if fix else kinds[i % len(kinds)]
+        text = A.anim([(0, "opacity:0"), (S, "opacity:0"), (S + .01, f"opacity:{.28 if dim else 1}"), (t_bar, "opacity:0"), (P, "opacity:0")], "linear")
+        A.add(f'<g transform="translate({X} {Y:.1f})"><g opacity="0" {text}>{row_art(A, row, size, colour)}</g></g>')
+        x1, y1, w1, h1 = fx + u * k, fy + v * k, w1 * k, h1 * k
+        dx, dy = X + lead * cw + w0 / 2 - x1 - w1 / 2, Y - size * .3 - y1 - h1 / 2
+        at = f"transform:translate({dx:.1f}px,{dy:.1f}px) scale({w0 / w1:.3f},{size * .9 / h1:.3f})"
+        go = t_bar + .02 * abs(i - len(seen) / 2) * .5
+        fly = A.anim([(0, "opacity:0;" + at), (S + .02, "opacity:0;" + at), (t_bar - .02, "opacity:1;" + at), (go, "opacity:1;" + at), (t_in, "opacity:1;transform:none"), (P, "opacity:1;transform:none")], "cubic-bezier(.55,0,.2,1)")
+        bars.append(f'<g transform="translate({x1 + w1 / 2:.1f} {y1 + h1 / 2:.1f})"><g {fly}><rect x="{-w1 / 2:.1f}" y="{-h1 / 2:.1f}" width="{w1:.1f}" height="{h1:.1f}" rx="{h1 / 2:.1f}" fill="{gel.fill(kind)}" stroke="{gel.edge(kind)}" stroke-opacity=".55" stroke-width=".8"/></g></g>')
+    gone = A.anim([(0, "opacity:1"), (t_fade, "opacity:1"), (t_frog, "opacity:0"), (P, "opacity:0")], "linear")
+    A.add(f'<g class="mo"><g opacity="0" {gone}>{"".join(bars)}</g></g>')
 
-    # menu bar: the app's tray frog shows up with it, then the score
-    pet = Mascot(A)
-    A.add(f'<g {A.show(t_frog, t_red + .3)}>' + pet.tray(A.W - 60, 2, 23, False) + "</g>")
-    A.add(f'<g {A.show(t_red + .1, P, still=True)}>' + pet.tray(A.W - 60, 2, 23, True) + A.text(A.W - 14, 17.5, str(s["score"]), 12, c["ink"], "s", "end") + "</g>")
-
-    # a cloud pops out of that point and turns into the frog, which checks what it swallowed
+    # the frog comes through the fading bars in the same place, then moves to its corner
     def put(p) -> str:
         return f"transform:translate({p[0]:.1f}px,{p[1]:.1f}px) scale({p[2]:.3f})"
 
-    move = A.anim([(0, put(spots[0])), (t_side, put(spots[0])), (t_side + .7, put(spots[1])), (P - .02, put(spots[1])), (P, put(spots[0]))])
-    sq = lambda a, b: f"transform:translate(183px,215px) scale({a},{b}) translate(-183px,-215px)"  # noqa: E731
-    born = A.anim([(0, "opacity:0;" + sq(.02, .02)), (shut - .12, "opacity:0;" + sq(.02, .02)), (shut - .1, "opacity:1;" + sq(.05, .05)), (shut + .16, "opacity:1;" + sq(1.2, 1.14)), (shut + .34, "opacity:1;" + sq(.92, .95)),
-                   (shut + .5, "opacity:1;" + sq(1.04, 1.03)), (shut + .66, "opacity:1;" + sq(1, 1)), (P, "opacity:1;" + sq(1, 1))], "ease-in-out")
     p = spots[1]
-    cloud = A.anim([(0, "opacity:1"), (t_frog, "opacity:1"), (t_frog + .01, "opacity:0")], "linear")
-    calm = A.anim([(0, "opacity:0"), (t_frog, "opacity:0"), (t_frog + .01, "opacity:1")], "linear")
+    move = A.anim([(0, put(spots[0])), (t_side, put(spots[0])), (t_side + .7, put(p)), (P - .02, put(p)), (P, put(spots[0]))])
+    sq = lambda a, b, up=0: f"transform:translate(183px,{368 - up}px) scale({a},{b}) translate(-183px,-368px)"  # noqa: E731
+    hop = lambda t0: [(t0, sq(1, 1)), (t0 + .13, sq(1.05, .94)), (t0 + .33, sq(.98, 1.03, 24)), (t0 + .55, sq(1.03, .97)), (t0 + .7, sq(1, 1))]  # noqa: E731
+    life = A.anim([(0, sq(1, 1)), (t_fade + .3, sq(1, 1)), (t_frog - .05, sq(1.05, .95)), (t_frog + .15, sq(.98, 1.02)), (t_frog + .3, sq(1, 1)), *hop(t_red), *hop(t_red + 3.1), (P, sq(1, 1))], "ease-in-out")
+    born = A.anim([(0, "opacity:0"), (t_fade, "opacity:0"), (t_frog - .1, "opacity:1"), (P, "opacity:1")], "linear")
     pop = A.anim([(0, "opacity:0;transform:scale(.2)"), (t_red, "opacity:0;transform:scale(.2)"), (t_red + .25, "opacity:1;transform:scale(1.25)"), (t_red + .4, "opacity:1;transform:scale(1)")])
-    hop = A.loop("0%,60%,100%{transform:translate(183px,368px) scale(1,1) translate(-183px,-368px)}66%{transform:translate(183px,368px) scale(1.03,.96) translate(-183px,-368px)}"
-                 "76%{transform:translate(183px,350px) scale(.985,1.02) translate(-183px,-368px)}88%{transform:translate(183px,368px) scale(1.02,.98) translate(-183px,-368px)}", 2.6, "cubic-bezier(.3,.7,.4,1)")
-    # the check: a light runs once round the frog
-    R = 208
-    turn = A.anim([(0, "opacity:0;transform:rotate(-90deg)"), (t_frog, "opacity:0;transform:rotate(-90deg)"), (t_frog + .15, "opacity:1;transform:rotate(-60deg)"), (t_red - .1, "opacity:1;transform:rotate(250deg)"),
-                   (t_red + .1, "opacity:0;transform:rotate(290deg)")], "linear")
-    track = A.anim([(0, "opacity:0"), (t_frog, "opacity:0"), (t_frog + .2, "opacity:1"), (t_red - .1, "opacity:1"), (t_red + .1, "opacity:0")], "linear")
-    scan = (f'<g class="mo" transform="translate(183 208)"><circle r="{R}" fill="none" stroke="{c["ring"]}" stroke-width="2.5" opacity="0" {track}/>'
-            f'<g opacity="0" {turn}><path d="M{R} 0A{R} {R} 0 0 0 {R * math.cos(1.1):.1f} {-R * math.sin(1.1):.1f}" fill="none" stroke="{BAR["brand"][0]}" stroke-width="7" stroke-linecap="round"/></g></g>')
-    puff = f'<circle r="60" fill="none" stroke="{c["ring"]}" stroke-width="3" opacity="0" ' + A.anim([(0, "opacity:0;transform:scale(.2)"), (shut - .1, "opacity:0;transform:scale(.2)"), (shut - .05, "opacity:1;transform:scale(.3)"), (shut + .5, "opacity:0;transform:scale(2.2)"), (P, "opacity:0;transform:scale(.2)")], "ease-out") + "/>"
-    for j in range(14):
-        ang = 2 * math.pi * j / 14 + .2
-        f0, f1 = (f"translate({q * math.cos(ang):.0f}px,{q * math.sin(ang):.0f}px)" for q in (24, 134 + 16 * (j % 3)))
-        puff += (f'<circle r="{3 + j % 3}" fill="{BITS[j % 6]}" opacity="0" '
-                 + A.anim([(0, f"opacity:0;transform:{f0}"), (shut - .08, f"opacity:0;transform:{f0}"), (shut - .03, f"opacity:1;transform:{f0}"), (shut + .5, f"opacity:0;transform:{f1} scale(.4)"), (P, f"opacity:0;transform:{f0}")], "ease-out") + "/>")
-    A.add(f'<g transform="translate({p[0]:.1f} {p[1]:.1f}) scale({p[2]:.3f})" {move}><g class="mo"><g transform="translate(183 215) scale(1.5)">{puff}</g></g><g {born}>{scan}<g class="mo"><g {cloud}>{pet.morph(shut + .1, t_frog - shut - .1)}</g></g>'
-          f'<g {hop}><g {calm}>{pet.calm()}</g>{pet.dot(c["desk"], pop)}</g></g>'
-          + "</g>")
-
-    # what the app says when a scan finds high risk: a bubble and a system notification
-    bx, by = bub
-    bw = A.width(L["attention"], 15, "s") + 28
-    tone = c["risk_mark"]
-    A.add(f'<g {A.show(t_say, t_side + .1, 6, .3)}><rect x="{bx}" y="{by}" width="{bw:.1f}" height="38" rx="16" fill="{c["bg"]}" stroke="{tone}" stroke-width="1.5"/>'
-          f'<path d="M{bx + bw - 40:.1f} {by + 37.2}l8 9l8-9" fill="{c["bg"]}" stroke="{tone}" stroke-width="1.5" stroke-linejoin="round"/>' + A.text(bx + 14, by + 24.5, L["attention"], 15, c["ink"], "s") + "</g>")
-    nx, ny, nw = note
-    highs = s["findings"]["high"]
-    A.add(f'<g {A.show(t_say + .3, t_side + .1, -8, .4)}><rect x="{nx}" y="{ny + 2}" width="{nw}" height="64" rx="14" fill="#000" fill-opacity=".06"/><rect x="{nx + .5}" y="{ny + .5}" width="{nw - 1}" height="63" rx="13.5" fill="{c["bg"]}" stroke="{c["hair"]}"/>'
-          f'<g transform="translate({nx + 7} {ny + 10}) scale(.105)">{pet.high(c["bg"])}</g>'
-          + A.text(nx + 56, ny + 27, f"Blast radius {s['score']} ({grade(s['score'])})", 14, c["ink"], "s") + A.text(nx + 56, ny + 47, f"{highs} high-risk findings. Click to see the fixes.", 11.8 if narrow else 13, c["body"]) + "</g>")
+    A.add(f'<g transform="translate({p[0]:.1f} {p[1]:.1f}) scale({p[2]:.3f})" {move}><g {life}><g {born}>{pet.calm()}</g>{pet.dot(c["desk"], pop)}</g></g>')
 
     # the click, and the panel it opens
     fx, fy, k = spots[1]
     tx, ty = fx + 200 * k, fy + 215 * k
-    ptr = A.anim([(0, "opacity:0;transform:translate(60px,60px)"), (click - 1.1, "opacity:0;transform:translate(60px,60px)"), (click - .9, "opacity:1;transform:translate(48px,48px)"), (click - .2, "opacity:1;transform:none"),
-                  (click - .08, "opacity:1;transform:scale(.84)"), (click + .1, "opacity:1;transform:none"), (click + (.2 if narrow else 1.2), "opacity:1;transform:none"), (click + (.4 if narrow else 1.5), "opacity:0;transform:none"), (P, "opacity:0;transform:translate(60px,60px)")])
+    ptr = A.anim([(0, "opacity:0;transform:translate(-90px,50px)"), (click - .8, "opacity:0;transform:translate(-90px,50px)"), (click - .65, "opacity:1;transform:translate(-72px,40px)"), (click - .2, "opacity:1;transform:none"),
+                  (click - .08, "opacity:1;transform:scale(.84)"), (click + .1, "opacity:1;transform:none"), (click + (.2 if narrow else 1.2), "opacity:1;transform:none"), (click + (.4 if narrow else 1.5), "opacity:0;transform:none"), (P, "opacity:0;transform:translate(-90px,50px)")])
     px, py, pw, ph, z = pan
     ox, oy = (tx - px) / z, (ty - py) / z  # it grows out of the click
     sc = lambda q: f"transform:translate({ox:.0f}px,{oy:.0f}px) scale({q}) translate({-ox:.0f}px,{-oy:.0f}px)"  # noqa: E731
@@ -1247,8 +1226,8 @@ def demo(d, theme: str, narrow: bool) -> str:
 
     # the caption bar carries on
     A.add(f'<path d="M.5 {stage}H{A.W - .5}" stroke="{c["hair"]}"/>')
-    T = [S, t_red + .2, click - .5, P]
-    for i, t in enumerate(("Now all of it fits in one frog.", "It sits on your desktop and watches.", "Click it: the score, and what to fix.")):
+    T = [S, t_ring, click - .3, P]
+    for i, t in enumerate(("All of it fits in one frog.", "It sits on your desktop and watches.", "Click it: the score, and what to fix.")):
         A.add(f"<g {A.show(T[i] + .1, T[i + 1], 5)}>" + A.text(14 if narrow else 26, stage + (28 if narrow else foot / 2 + 5), t, 13.5 if narrow else 15, c["ink"], "m") + "</g>")
     seg = 104 if narrow else 40
     A.progress(14 if narrow else A.W - 26 - 3 * seg - 12, stage + (44 if narrow else foot / 2 - 1), T, seg)
