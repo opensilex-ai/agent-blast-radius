@@ -21,7 +21,7 @@ inputs:
     description: "Upload results to GitHub code scanning (needs security-events: write)."
     default: "false"
   version:
-    description: agent-blast-radius version to install from PyPI. Empty to use the action's own copy.
+    description: silex-blast-radius version to install from PyPI. Empty to use the action's own copy.
     default: ""
 outputs:
   score:
