@@ -15,6 +15,7 @@
   --violet-fill: #F2ECFC; --violet-accent: #A68BE3; --violet-ink: #624A9F;
   --slate-fill: #F0F2F7; --slate-accent: #9DA8BE; --slate-ink: #4B5670;
   --st-fill: var(--green-fill); --st-accent: var(--green-accent); --st-ink: var(--green-ink);
+  --track: #EFEDF2;
   --radius: 12px;
   font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 13px;
@@ -28,6 +29,7 @@ body.st-scan { --st-fill: var(--violet-fill); --st-accent: var(--violet-accent);
 /* dark: the same hues, fills dimmed into the background, inks lifted for contrast */
 body.dark {
   color-scheme: dark;
+  --track: #2A3142;
   --bg: #12161F; --panel: #171C27; --soft: #1C2230; --line: #2A3142;
   --ink: #E8ECF4; --muted: #AEB7CA; --code: #C9D0DE;
   --green-fill: #1A2B27; --green-ink: #9ED3BD;
@@ -57,10 +59,10 @@ button:focus-visible, .row:focus-visible { outline: 2px solid var(--violet-accen
 
 /* the score on a 0-100 scale, coloured by its band */
 .tank { grid-column: 1 / -1; margin: 8px 2px 0 10px; }
-.tank .tube { position: relative; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--panel) 70%, var(--line)); overflow: hidden; }
-/* as in the README: violet for the score, red only when it is high risk; a light shade, nothing more */
-.tank .water { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: linear-gradient(#C5B0F8, #A68BE3); transition: width .6s ease; }
-body.st-high .tank .water { background: linear-gradient(#F4A5A7, #CD6B78); }
+.tank .tube { position: relative; height: 8px; border-radius: 999px; background: var(--track); overflow: hidden; }
+/* as in the SILEX Jelly UI Kit: the brand iris-to-periwinkle bar, red only when the score is high */
+.tank .water { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: linear-gradient(100deg, #A68BE3, #8EAFE9); transition: width .6s ease; }
+body.st-high .tank .water { background: linear-gradient(100deg, #CF6B7B, #EAA8AF); }
 .tank .tick { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--st-fill); }
 .tank .marks { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; margin-top: 3px; color: var(--muted); font-size: 11px; }
 @media (prefers-reduced-motion: reduce) { .tank .water { transition: none; } }

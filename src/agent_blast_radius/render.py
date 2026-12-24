@@ -10,19 +10,29 @@ from .model import CAPABILITIES, Scan, _factor, grade
 RED, AMBER, GREY, INK, PAPER, MUTED = "#d6336c", "#f59f00", "#adb5bd", "#212529", "#ffffff", "#868e96"
 SEV = {"high": RED, "medium": AMBER, "low": MUTED}
 
-# Graph colours. "light" is the README picture. "silex" and "silex-dark" use the SILEX colour
-# tokens the way the README pictures do (docs/art/readme_art.py): three colours, one per answer
-# to "does it ask?" (orange never asks, pale orange partly open, green asks first), written out
-# in words beside each kind of access; red only for high risk. Mostly flat, with just a light
-# shade across each label.
-_HUE = dict(  # name: (fill, accent, ink, soft area colour)
-    orange=("#FFF0E2", "#DA985E", "#8E551E", "#F9B27D"), green=("#E7F5EE", "#75B79D", "#2C6952", "#82D8AB"),
-    amber=("#FFF5DF", "#D5AE56", "#795C1B", "#F5C76C"), red=("#FCEBED", "#CD6B78", "#922E41", "#F28F92"),
-    violet=("#F2ECFC", "#A68BE3", "#624A9F", "#B79CF7"), slate=("#F0F2F7", "#9DA8BE", "#4B5670", "#C9CFDD"),
+# Graph colours. "light" is the README picture. "silex" and "silex-dark" follow the SILEX Jelly
+# UI Kit (SILEX-Jelly-Status-Tokens.css): one jelly material per answer to "does it ask?",
+# apricot for never asks ("exposed"), honey for partly open ("limited"), seafoam for asks first
+# ("safe"), each written out in words beside its kind of access; red only for high risk.
+_HUE = dict(  # name: (fill, accent, ink)
+    green=("#E7F5EE", "#75B79D", "#2C6952"), amber=("#FFF5DF", "#D5AE56", "#795C1B"), red=("#FCEBED", "#CD6B78", "#922E41"),
+    violet=("#F2ECFC", "#A68BE3", "#624A9F"), slate=("#F0F2F7", "#9DA8BE", "#4B5670"),
 )
-# answer: (hue, how far it is thinned toward white, text on the label, the words)
-ANSWER = {"open": ("orange", 0, "#4A2407", "Never asks"), "limited": ("orange", .55, "#4A2407", "Partly open"),
-          "asks": ("green", .1, "#0E3B28", "Asks first")}
+# answer: (gradient stops, text, border, shadow, line, word on dark, the words). The labels keep
+# their light jelly in dark mode too, so their dark text reads the same; only the words beside them lift.
+ANSWER = {
+    "open": (("#FFF3EA", "#FAD9C1", "#F2B99C", "#F9D9D2"), "#844B2B", "#E6AB8D", "#C58257", "#E8A483", "#F2B99C", "Never asks"),
+    "limited": (("#FFF8E9", "#F8E9C8", "#EFCF99", "#F8E5CA"), "#72531D", "#DAB67F", "#BE9556", "#E0BD7C", "#EFCF99", "Partly open"),
+    "asks": (("#F0FBF4", "#D6EEE0", "#AEE0CA", "#D4EDE9"), "#285F4D", "#9BC9B8", "#5CA58B", "#8FCFB4", "#AEE0CA", "Asks first"),
+}
+GEL = ("radial-gradient(ellipse at 19% 10%,rgb(255 255 255/.66),rgb(255 255 255/.14) 42%,transparent 100%),"
+       "radial-gradient(ellipse at 85% 100%,rgb(255 255 255/.22),transparent 78%)")
+
+
+def _gel_css(k: str) -> str:
+    stops, ink, border, shadow = ANSWER[k][:4]
+    return (f"background-image:{GEL},linear-gradient(150deg,{stops[0]} 0%,{stops[1]} 32%,{stops[2]} 77%,{stops[3]} 100%);"
+            f"color:{ink};border:1px solid {border}57;box-shadow:inset 0 1px 0 rgb(255 255 255/.72),0 2px 6px {shadow}1F")
 
 
 def _mix(a: str, b: str, t: float) -> str:
@@ -30,13 +40,6 @@ def _mix(a: str, b: str, t: float) -> str:
     x = [int(a[i:i + 2], 16) for i in (1, 3, 5)]
     y = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
     return "#" + "".join(f"{round(p + (q - p) * t):02X}" for p, q in zip(x, y))
-
-
-def _shade(name: str, thin: float, dark: bool) -> tuple[str, str]:
-    """(top, bottom) of a label in one hue; it thins toward white in both themes, since the words on it are dark."""
-    base, accent = _HUE[name][3], _HUE[name][1]
-    top, low = (base, _mix(base, accent, .75)) if dark else (_mix(base, "#FFFFFF", .2), _mix(base, accent, .22))
-    return _mix(top, "#FFFFFF", thin), _mix(low, "#FFFFFF", thin)
 
 
 def _silex(dark: bool) -> dict:
@@ -48,7 +51,7 @@ def _silex(dark: bool) -> dict:
                 agent_fill="#2A3142" if dark else "#2B3245", agent_stroke=None, agent_text="#E8ECF4" if dark else "#FFFFFF",
                 via_fill="#1C2230" if dark else "#F7F8FB", via_stroke="#2A3142" if dark else "#E4E8F0",
                 open_fill=None, limited_fill=None, asks_fill=None, asks_stroke=None, grid=None, dark=dark,
-                answer={k: (_shade(h, t, dark), _mix(_HUE[h][1], "#FFFFFF", t * .7), txt, _HUE[h][1 if dark else 2], words) for k, (h, t, txt, words) in ANSWER.items()})
+                answer={k: (stops, line, txt, dk if dark else txt, words, border, shadow) for k, (stops, txt, border, shadow, line, dk, words) in ANSWER.items()})
 
 
 THEMES = {
@@ -214,14 +217,19 @@ def svg(scan: Scan, theme: str = "light") -> str:
         y = yc[cap]
         st = cap_state[cap]
         ung = st == "open"
-        if ANS:  # a soft label in the colour of its answer, the answer written beside it
-            (lo, hi), _line, txt, word_col, words = ANS[st]
-            gid = f"a{st}{'d' if P['dark'] else ''}"
-            if gid not in defs:
-                defs[gid] = f'<linearGradient id="{gid}" x2="0" y2="1"><stop stop-color="{lo}"/><stop offset="1" stop-color="{hi}"/></linearGradient>'
-            o.append(f'<rect x="{x_cap}" y="{y-15}" width="{wc}" height="30" rx="8" fill="url(#{gid})"/>'
-                     f'<rect x="{x_cap+1.5}" y="{y-13.5}" width="{wc-3}" height="27" rx="6.5" fill="none" stroke="#fff" stroke-opacity="{.2 if P["dark"] else .38}"/>')
-            o.append(f'<text x="{x_cap+12}" y="{y+5}" font-size="14" font-weight="{600 if ung else 500}" fill="{txt}">{e(CAPABILITIES[cap])}</text>')
+        if ANS:  # a jelly label in the material of its answer, the answer written beside it
+            stops, _line, txt, word_col, words, border, shadow = ANS[st]
+            d = "d" if P["dark"] else ""  # the report holds a light and a dark copy; ids must differ, or the hidden copy's win
+            if st not in defs:
+                defs[st] = (f'<linearGradient id="j{st}{d}" x1=".12" y1="0" x2=".92" y2="1"><stop stop-color="{stops[0]}"/><stop offset=".32" stop-color="{stops[1]}"/>'
+                            f'<stop offset=".77" stop-color="{stops[2]}"/><stop offset="1" stop-color="{stops[3]}"/></linearGradient>'
+                            f'<filter id="js{st}{d}" x="-.15" y="-.6" width="1.3" height="2.2"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="{shadow}" flood-opacity=".12"/></filter>')
+                defs.setdefault("glow", f'<radialGradient id="jglow{d}" cx=".19" cy=".10" r=".88"><stop stop-color="#FFFFFF" stop-opacity=".66"/><stop offset=".42" stop-color="#FFFFFF" stop-opacity=".14"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>'
+                                            f'<radialGradient id="jrefl{d}" cx=".85" cy="1" r=".78"><stop stop-color="#FFFFFF" stop-opacity=".22"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>')
+            o.append(f'<g><rect x="{x_cap}" y="{y-15}" width="{wc}" height="30" rx="8" fill="url(#j{st}{d})" stroke="{border}" stroke-opacity=".34" stroke-width=".9" filter="url(#js{st}{d})"/>'
+                     f'<rect x="{x_cap+1}" y="{y-14}" width="{wc-2}" height="28" rx="7" fill="url(#jglow{d})"/><rect x="{x_cap+1}" y="{y-14}" width="{wc-2}" height="28" rx="7" fill="url(#jrefl{d})"/>'
+                     f'<path d="M {x_cap+9} {y-14.4} H {x_cap+wc-9}" stroke="#FFFFFF" stroke-opacity=".72" stroke-width=".9" stroke-linecap="round"/></g>')
+            o.append(f'<text x="{x_cap+12}" y="{y+5}" font-size="14" font-weight="600" fill="{txt}">{e(CAPABILITIES[cap])}</text>')
             o.append(f'<text x="{x_cap+wc+10}" y="{y+5}" font-size="13" font-weight="600" fill="{word_col}">{words}</text>')
             continue
         fill = P["open_fill"] if ung else P["limited_fill"] if st == "limited" else P["asks_fill"]
@@ -267,9 +275,9 @@ def html_report(scan: Scan) -> str:
                       + f'<td class="src">{e(str(g.source))}{" (inferred)" if g.confidence == "inferred" else ""}</td></tr>')
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>agent-blast-radius report</title>
 <style>
-:root{{color-scheme:light dark;--bg:#F7F8FB;--panel:#FFFFFF;--line:#E4E8F0;--ink:#2B3245;--muted:#4B5670;--code:#3A4357;
+:root{{color-scheme:light dark;--track:#EFEDF2;--bg:#F7F8FB;--panel:#FFFFFF;--line:#E4E8F0;--ink:#2B3245;--muted:#4B5670;--code:#3A4357;
 --green-fill:#E7F5EE;--green:#75B79D;--green-ink:#2C6952;--amber-fill:#FFF5DF;--amber:#D5AE56;--amber-ink:#795C1B;--red-fill:#FCEBED;--red:#CD6B78;--red-ink:#922E41;--slate-fill:#F0F2F7;--slate:#9DA8BE}}
-@media (prefers-color-scheme:dark){{:root{{--bg:#12161F;--panel:#171C27;--line:#2A3142;--ink:#E8ECF4;--muted:#AEB7CA;--code:#C9D0DE;
+@media (prefers-color-scheme:dark){{:root{{--track:#2A3142;--bg:#12161F;--panel:#171C27;--line:#2A3142;--ink:#E8ECF4;--muted:#AEB7CA;--code:#C9D0DE;
 --green-fill:#1A2B27;--green-ink:#9ED3BD;--amber-fill:#2E2A1E;--amber-ink:#E7C97F;--red-fill:#2F1E25;--red-ink:#F0A6B0;--slate-fill:#20263A}}}}
 body{{--st-fill:var(--green-fill);--st:var(--green);--st-ink:var(--green-ink)}}body.st-warn{{--st-fill:var(--amber-fill);--st:var(--amber);--st-ink:var(--amber-ink)}}body.st-high{{--st-fill:var(--red-fill);--st:var(--red);--st-ink:var(--red-ink)}}
 *{{box-sizing:border-box}}
@@ -278,8 +286,8 @@ main{{max-width:1240px;margin:0 auto;padding:28px 16px 48px}}
 .head{{display:flex;align-items:center;gap:18px;padding:16px 20px;margin:0 0 18px;border-radius:14px;background:var(--st-fill)}}
 .head .n{{font-size:44px;font-weight:700;line-height:1;color:var(--st-ink);font-variant-numeric:tabular-nums}}.head .n small{{font-size:16px;font-weight:400;color:var(--muted)}}
 .head .g{{font-weight:700;color:var(--st-ink)}}.tank{{flex:1;max-width:520px;margin-left:auto}}
-.tube{{position:relative;height:10px;border-radius:999px;background:color-mix(in srgb,var(--panel) 70%,var(--line));overflow:hidden}}
-.water{{position:absolute;inset:0 auto 0 0;border-radius:999px;background:linear-gradient(#C5B0F8,#A68BE3)}}body.st-high .water{{background:linear-gradient(#F4A5A7,#CD6B78)}}.tick{{position:absolute;top:0;bottom:0;width:2px;background:var(--st-fill)}}
+.tube{{position:relative;height:9px;border-radius:999px;background:var(--track);overflow:hidden}}
+.water{{position:absolute;inset:0 auto 0 0;border-radius:999px;background:linear-gradient(100deg,#A68BE3,#8EAFE9)}}body.st-high .water{{background:linear-gradient(100deg,#CF6B7B,#EAA8AF)}}.tick{{position:absolute;top:0;bottom:0;width:2px;background:var(--st-fill)}}
 .marks{{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;color:var(--muted);font-size:12px;margin-top:4px}}
 .graph{{border:1px solid var(--line);border-radius:12px;overflow:auto;background:var(--panel)}}
 .graph svg{{display:block;max-width:100%;height:auto}}.graph .dk{{display:none}}
@@ -293,9 +301,8 @@ th{{color:var(--muted);font-weight:600;font-size:12.5px}}tr:last-child td{{borde
 .sev-high .sev{{background:var(--red-fill);color:var(--red-ink)}}.sev-medium .sev{{background:var(--amber-fill);color:var(--amber-ink)}}
 .sev-high td:first-child{{box-shadow:inset 3px 0 0 var(--red)}}.sev-medium td:first-child{{box-shadow:inset 3px 0 0 var(--amber)}}
 .fix{{margin-top:6px;padding:6px 9px;border-radius:8px;background:var(--green-fill)}}.fix b{{color:var(--green-ink);margin-right:4px}}
-.ans{{display:inline-block;padding:1px 9px;border-radius:7px;font-size:12.5px;font-weight:600;white-space:nowrap}}
-.ans.open{{background:linear-gradient({_shade("orange", 0, False)[0]},{_shade("orange", 0, False)[1]});color:#4A2407}}.ans.asks{{background:linear-gradient({_shade("green", .1, False)[0]},{_shade("green", .1, False)[1]});color:#0E3B28}}
-@media (prefers-color-scheme:dark){{.ans.open{{background:linear-gradient({_shade("orange", 0, True)[0]},{_shade("orange", 0, True)[1]})}}.ans.asks{{background:linear-gradient({_shade("green", .1, True)[0]},{_shade("green", .1, True)[1]})}}}}
+.ans{{display:inline-block;padding:2px 10px;border-radius:8px;font-size:12.5px;font-weight:600;white-space:nowrap}}
+.ans.open{{{_gel_css("open")}}}.ans.asks{{{_gel_css("asks")}}}
 .foot{{margin-top:22px}}
 </style></head><body class="st-{state}"><main>
 <div class="head"><div class="n">{sc}<small> /100</small></div><div><div class="g">{grade(sc)}</div><div class="m">blast radius score</div></div>
