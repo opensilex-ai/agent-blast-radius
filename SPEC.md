@@ -90,12 +90,12 @@ Each finding has a `fingerprint`: the first 16 hex characters of SHA-256 over th
 
 ## Acceptance (v0.1)
 
-1. `uvx silex-blast-radius --demo` prints the same summary on every machine: score 72, 3 agents, 9 MCP servers, 11 kinds of access reachable, 9 without approval, 33 grants.
+1. `silex-blast-radius --demo` prints the same summary on every machine: score 72, 3 agents, 9 MCP servers, 11 kinds of access reachable, 9 without approval, 33 grants.
 2. Every edge has a non-empty source file and key; tests fail otherwise.
 3. No credential value from the demo appears in any output format; tests check terminal, JSON, SVG, HTML, Mermaid and SARIF.
 4. An empty home directory produces no agents, no edges and no findings, and does not crash.
 5. One file per format: SVG (≤ 1300 px wide, readable as a screenshot), self-contained HTML, JSON, Mermaid, badge.
-6. `--share` output contains no project path and no custom server name; tests check it.
+6. `--share` output contains nothing a person typed: no paths, hosts, server, package or environment variable names, and no rule arguments. Text the code does not recognise is replaced. Tests check every format.
 7. The hardened examples score below 25 with no high findings; the `yolo` example scores 50 or more.
 
 ## What stays out of this repo

@@ -2,7 +2,7 @@
 
 ## 0.2.0
 
-**Renamed on PyPI to `silex-blast-radius`.** The name `agent-blast-radius` on PyPI belongs to an unrelated project. Install with `uvx silex-blast-radius`; the `agent-blast-radius` and `abr` commands still work once installed.
+**Renamed on PyPI to `silex-blast-radius`.** The name `agent-blast-radius` on PyPI belongs to an unrelated project. Until the first release there, run it from GitHub: `uvx --from git+https://github.com/opensilex-ai/agent-blast-radius silex-blast-radius`; the `agent-blast-radius` and `abr` commands still work once installed.
 
 Features picked from other agent and MCP scanners (see the PR for the comparison).
 
@@ -15,6 +15,8 @@ Features picked from other agent and MCP scanners (see the PR for the comparison
 - Look-alike MCP package names (ABR012) and the deprecated SSE transport (ABR013).
 - More credential patterns: Anthropic, Google, GitLab, npm and Hugging Face tokens, and passwords in connection strings.
 - GitHub Action: SARIF upload, baseline, max-score, Markdown job summary and a `score` output.
+- `--share` hides hosts, package names, environment variable names, rule arguments and command names as well as paths and custom server names, and replaces any text it does not recognise.
+- Tokens written inside approval rules are redacted in every output.
 - `--baseline` and `diff` accept reports from 0.1.0 (no fingerprints); bad input exits 2 with a message.
 
 ## 0.1.0

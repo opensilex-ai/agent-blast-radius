@@ -11,12 +11,12 @@
 ![Runs locally](https://img.shields.io/badge/network-none-brightgreen.svg)
 
 ```bash
-uvx silex-blast-radius
+uvx --from git+https://github.com/opensilex-ai/agent-blast-radius silex-blast-radius
 ```
 
 One command. Runs locally. No API key, no account, nothing sent anywhere.
 
-<sub>The package is <code>silex-blast-radius</code> on PyPI. The <code>agent-blast-radius</code> package there is an unrelated project.</sub>
+<sub>Runs straight from this repo. There is no PyPI release yet, so keep the <code>--from</code> part. The <code>agent-blast-radius</code> package on PyPI is an unrelated project.</sub>
 
 <img src="docs/blast-radius.png" alt="agent-blast-radius graph: three agents, their MCP servers and built-in tools, and the twelve kinds of access they reach" width="900">
 
@@ -35,9 +35,14 @@ agent-blast-radius answers that from files you already have, in about a second.
 ## Try it
 
 ```bash
-uvx silex-blast-radius --demo     # the example setup in the picture above
-uvx silex-blast-radius            # your machine: ~ and the current project
-pipx run silex-blast-radius       # if you use pipx instead of uv
+# the example setup in the picture above
+uvx --from git+https://github.com/opensilex-ai/agent-blast-radius silex-blast-radius --demo
+
+# your machine: ~ and the current project
+uvx --from git+https://github.com/opensilex-ai/agent-blast-radius silex-blast-radius
+
+# if you use pipx instead of uv
+pipx run --spec git+https://github.com/opensilex-ai/agent-blast-radius silex-blast-radius
 ```
 
 ```
@@ -68,7 +73,7 @@ You get `blast-radius.svg` (the picture) and `blast-radius.html` (the picture, e
 
 ## Before and after
 
-Two configs for the same kind of project. Both are in [`examples/`](examples/), and in a clone of this repo `uvx silex-blast-radius --home examples/yolo examples/yolo` reproduces the left one.
+Two configs for the same kind of project. Both are in [`examples/`](examples/), and in a clone of this repo `uvx --from . silex-blast-radius --home examples/yolo examples/yolo` reproduces the left one.
 
 | `examples/yolo`: bypass mode + full-access Codex | `examples/claude-code-hardened` |
 |---|---|
@@ -78,10 +83,10 @@ Two configs for the same kind of project. Both are in [`examples/`](examples/), 
 ## Share your score
 
 ```bash
-uvx silex-blast-radius --share --badge
+uvx --from git+https://github.com/opensilex-ai/agent-blast-radius silex-blast-radius --share --badge
 ```
 
-`--share` replaces project paths, home-directory paths and the names of custom MCP servers, so the picture is safe to post. `--badge` writes `blast-radius-badge.svg` for your README: ![agent blast radius 72/100](docs/badge-demo.svg)
+`--share` keeps the score, the kinds of access and which config files they come from. It hides what you typed: paths, hosts, server and package names, environment variable names and the arguments of approval rules. Look it over before you post it. `--badge` writes `blast-radius-badge.svg` for your README: ![agent blast radius 72/100](docs/badge-demo.svg)
 
 ## Findings
 
@@ -115,7 +120,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: opensilex-ai/agent-blast-radius@v0
+      - uses: opensilex-ai/agent-blast-radius@e0116358f1b0b0641a2755d9e1bc143602ccce94  # no release tag yet
         with:
           fail-on: high        # or max-score: 40
           sarif: true          # findings in the Security tab (needs security-events: write)
@@ -143,7 +148,7 @@ Or as a [pre-commit](https://pre-commit.com) hook:
 
 ```yaml
 - repo: https://github.com/opensilex-ai/agent-blast-radius
-  rev: v0.2.0
+  rev: e0116358f1b0b0641a2755d9e1bc143602ccce94  # no release tag yet
   hooks:
     - id: agent-blast-radius
 ```
