@@ -21,7 +21,7 @@ inputs:
     description: "Upload results to GitHub code scanning (needs security-events: write)."
     default: "false"
   version:
-    description: agent-blast-radius version to install from PyPI. Empty to use the action's own copy.
+    description: silex-blast-radius version to install from PyPI. Empty to use the action's own copy.
     default: ""
 outputs:
   score:
@@ -43,7 +43,7 @@ runs:
         ABR_VERSION: ${{ inputs.version }}
         ACTION_PATH: ${{ github.action_path }}
       run: |
-        if [ -n "$ABR_VERSION" ]; then pip install --quiet "agent-blast-radius==$ABR_VERSION"; else pip install --quiet "$ACTION_PATH"; fi
+        if [ -n "$ABR_VERSION" ]; then pip install --quiet "silex-blast-radius==$ABR_VERSION"; else pip install --quiet "$ACTION_PATH"; fi
         # Scan only the repository: an empty home keeps the runner's own config out of the result.
         mkdir -p "$RUNNER_TEMP/abr-home" "$RUNNER_TEMP/abr"
         args=("$ABR_PATH" --home "$RUNNER_TEMP/abr-home" --out "$RUNNER_TEMP/abr" --no-color --no-files
@@ -52,7 +52,7 @@ runs:
         if [ -n "$ABR_MAX_SCORE" ]; then args+=(--max-score "$ABR_MAX_SCORE"); fi
         if [ -n "$ABR_BASELINE" ]; then args+=(--baseline "$ABR_BASELINE"); fi
         set +e
-        agent-blast-radius "${args[@]}"
+        silex-blast-radius "${args[@]}"
         code=$?
         cat "$RUNNER_TEMP/abr/summary.md" >> "$GITHUB_STEP_SUMMARY"
         python -c "import json,sys; print('score=' + str(json.load(open(sys.argv[1]))['summary']['score']))" "$RUNNER_TEMP/abr/report.json" >> "$GITHUB_OUTPUT"

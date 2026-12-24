@@ -14,5 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+      # PyPI can't follow relative links, so point the packaged README at this release's files on GitHub.
+      - run: python3 .github/scripts/pypi_readme.py README.md "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME"
       - run: uv build
       - uses: pypa/gh-action-pypi-publish@release/v1

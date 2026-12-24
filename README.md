@@ -11,10 +11,12 @@
 ![Runs locally](https://img.shields.io/badge/network-none-brightgreen.svg)
 
 ```bash
-uvx agent-blast-radius
+uvx silex-blast-radius
 ```
 
 One command. Runs locally. No API key, no account, nothing sent anywhere.
+
+<sub>The package is <code>silex-blast-radius</code> on PyPI. The <code>agent-blast-radius</code> package there is an unrelated project.</sub>
 
 <img src="docs/blast-radius.png" alt="agent-blast-radius graph: three agents, their MCP servers and built-in tools, and the twelve kinds of access they reach" width="900">
 
@@ -33,9 +35,9 @@ agent-blast-radius answers that from files you already have, in about a second.
 ## Try it
 
 ```bash
-uvx agent-blast-radius --demo     # the example setup in the picture above
-uvx agent-blast-radius            # your machine: ~ and the current project
-pipx run agent-blast-radius       # if you use pipx instead of uv
+uvx silex-blast-radius --demo     # the example setup in the picture above
+uvx silex-blast-radius            # your machine: ~ and the current project
+pipx run silex-blast-radius       # if you use pipx instead of uv
 ```
 
 ```
@@ -66,7 +68,7 @@ You get `blast-radius.svg` (the picture) and `blast-radius.html` (the picture, e
 
 ## Before and after
 
-Two configs for the same kind of project. Both are in [`examples/`](examples/), and in a clone of this repo `uvx agent-blast-radius --home examples/yolo examples/yolo` reproduces the left one.
+Two configs for the same kind of project. Both are in [`examples/`](examples/), and in a clone of this repo `uvx silex-blast-radius --home examples/yolo examples/yolo` reproduces the left one.
 
 | `examples/yolo`: bypass mode + full-access Codex | `examples/claude-code-hardened` |
 |---|---|
@@ -76,7 +78,7 @@ Two configs for the same kind of project. Both are in [`examples/`](examples/), 
 ## Share your score
 
 ```bash
-uvx agent-blast-radius --share --badge
+uvx silex-blast-radius --share --badge
 ```
 
 `--share` replaces project paths, home-directory paths and the names of custom MCP servers, so the picture is safe to post. `--badge` writes `blast-radius-badge.svg` for your README: ![agent blast radius 72/100](docs/badge-demo.svg)
@@ -124,14 +126,14 @@ The job summary shows the score, every grant and every finding. The action's `sc
 Already have findings you accept? Save a report once and only new ones will fail:
 
 ```bash
-agent-blast-radius --json .agent-blast-radius.json --no-files   # commit this file
-agent-blast-radius --baseline .agent-blast-radius.json --fail-on high
+silex-blast-radius --json .agent-blast-radius.json --no-files   # commit this file
+silex-blast-radius --baseline .agent-blast-radius.json --fail-on high
 ```
 
 And to see what a change does to reach, compare two reports:
 
 ```bash
-agent-blast-radius diff before.json after.json --format markdown
+silex-blast-radius diff before.json after.json --format markdown
 # Blast radius score: 16 → 27 (+11)
 # New grants (5): claude-code · Run shell commands via built-in (no approval): any command while /release runs ...
 # New findings (9): HIGH ABR010 [claude-code] A PostToolUse hook runs a command automatically and talks to the network ...
@@ -173,11 +175,11 @@ It also checks whether common credential files exist (`.env`, `~/.ssh`, `~/.aws/
 ## Options
 
 ```
-agent-blast-radius [PROJECT] [--home DIR] [--demo] [--share] [--badge]
+silex-blast-radius [PROJECT] [--home DIR] [--demo] [--share] [--badge]
                    [--format text|json|svg|html|mermaid|badge|sarif|markdown] [--out DIR] [--no-files]
                    [--json FILE] [--sarif FILE] [--markdown FILE]
                    [--baseline FILE] [--fail-on low|medium|high] [--max-score N]
-agent-blast-radius diff OLD.json NEW.json [--format text|markdown|json] [--fail-on low|medium|high]
+silex-blast-radius diff OLD.json NEW.json [--format text|markdown|json] [--fail-on low|medium|high]
 ```
 
 `--format json` follows [`schema/blast-radius.schema.json`](schema/blast-radius.schema.json). `--format sarif` is SARIF 2.1.0 for GitHub code scanning. `--format markdown` and `--format mermaid` paste straight into a GitHub comment.
@@ -208,4 +210,4 @@ If it found something on your machine, a star helps other people find it.
 
 ## License
 
-Apache-2.0. Built by [Silex AI](https://github.com/opensilex-ai).
+Apache-2.0. Built by [Silex AI](https://github.com/opensilex-ai), which builds tools that check what AI agents can do inside a company before they are rolled out. agent-blast-radius is the free, local check for one developer's machine.

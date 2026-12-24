@@ -3,25 +3,41 @@ requires = ["hatchling>=1.24"]
 build-backend = "hatchling.build"
 
 [project]
-name = "agent-blast-radius"
+name = "silex-blast-radius"
 version = "0.2.0"
 description = "See what your AI coding agents can reach. One command, local, no API key."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
+authors = [{ name = "Silex AI" }]
 dependencies = []
 keywords = ["mcp", "ai-agents", "security", "claude-code", "codex", "cursor", "prompt-injection"]
 classifiers = [
-  "Programming Language :: Python :: 3",
-  "Topic :: Security",
+  "Development Status :: 4 - Beta",
   "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Information Technology",
+  "License :: OSI Approved :: Apache Software License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Security",
+  "Topic :: Software Development :: Quality Assurance",
 ]
 
 [project.urls]
 Homepage = "https://github.com/opensilex-ai/agent-blast-radius"
+Source = "https://github.com/opensilex-ai/agent-blast-radius"
+Issues = "https://github.com/opensilex-ai/agent-blast-radius/issues"
+Changelog = "https://github.com/opensilex-ai/agent-blast-radius/blob/main/CHANGELOG.md"
+Documentation = "https://github.com/opensilex-ai/agent-blast-radius/blob/main/docs/findings.md"
 
 [project.scripts]
+silex-blast-radius = "agent_blast_radius.cli:main"
 agent-blast-radius = "agent_blast_radius.cli:main"
 abr = "agent_blast_radius.cli:main"
 

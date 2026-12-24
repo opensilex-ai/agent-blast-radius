@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+**Renamed on PyPI to `silex-blast-radius`.** The name `agent-blast-radius` on PyPI belongs to an unrelated project. Install with `uvx silex-blast-radius`; the `agent-blast-radius` and `abr` commands still work once installed.
+
 Features picked from other agent and MCP scanners (see the PR for the comparison).
 
 - SARIF 2.1.0 output (`--format sarif`, `--sarif FILE`) for GitHub code scanning, with stable fingerprints.

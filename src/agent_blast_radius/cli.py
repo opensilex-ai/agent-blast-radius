@@ -27,9 +27,9 @@ def main(argv: list[str] | None = None) -> int:
         return diff_main(argv[1:])
 
     p = argparse.ArgumentParser(
-        prog="agent-blast-radius",
+        prog="silex-blast-radius",
         description="See what your AI coding agents can reach. Reads local config files only; runs nothing, sends nothing. "
-                    "Also: `agent-blast-radius diff OLD.json NEW.json`.",
+                    "Also: `silex-blast-radius diff OLD.json NEW.json`.",
     )
     p.add_argument("project", nargs="?", default=".", help="project directory to scan (default: current directory)")
     p.add_argument("--home", default=None, help="home directory to read agent configs from (default: ~)")
@@ -120,7 +120,7 @@ def _load_report(path: str, what: str) -> dict | None:
 
 
 def diff_main(argv: list[str]) -> int:
-    p = argparse.ArgumentParser(prog="agent-blast-radius diff",
+    p = argparse.ArgumentParser(prog="silex-blast-radius diff",
                                 description="Compare two JSON reports (from --format json or --json FILE): what reach was added or removed.")
     p.add_argument("old")
     p.add_argument("new")
