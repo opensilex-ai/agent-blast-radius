@@ -7,7 +7,7 @@ states, scores and terminal text all come from running the tool on its bundled
 demo and on examples/acme-api.
 
     demo       `silex-blast-radius --demo` with its real output, read in three steps, then
-               the text turns into the desktop frog and a click opens the app's panel
+               its rows become bars, the bars become the desktop frog and a click opens the app's panel
     reach      the same scan as a map: agents, their tools, and what each tool can reach
     story      the same scan in five short scenes (not in the README now)
     compare    examples/acme-api before and after the fixes the tool suggests, as two scores and what changed
@@ -72,15 +72,14 @@ PEARL = {
     "violet": ("#E6E6FE", "#EFEDFE", "#F5F0FE", "#EADFFD", "#DCCDFB", "#D2C0F9", "#CDBAF8", "#C5B4F8", "#C2BCF9", "#C8CEFB", "#DADFFC"),
     "blue": ("#EDE5FE", "#EEEEFE", "#ECF5FE", "#DDEBFE", "#CBE0FD", "#C0D8FC", "#B8D2FB", "#B0CCFA", "#B2D4F8", "#BFE2F6", "#D3EDF6"),
 }
-INK = {"free": "#6E2207", "some": "#6B3F04", "asks": "#0A5238", "high": "#560518", "violet": "#4B2F96", "blue": "#244787"}
-EDGE = {"free": "#F58F86", "some": "#F3B45C", "asks": "#62CDB0", "high": "#F0607C", "violet": "#A98BF2", "blue": "#7FA8F2"}
+PEARL |= {"lilac": PEARL["violet"], "sky": PEARL["blue"]}  # the same two, light in dark mode too: for the loose bars
+INK = {"free": "#6E2207", "some": "#6B3F04", "asks": "#0A5238", "high": "#560518", "violet": "#4B2F96", "blue": "#244787", "lilac": "#4B2F96", "sky": "#244787"}
+EDGE = {"free": "#F58F86", "some": "#F3B45C", "asks": "#62CDB0", "high": "#F0607C", "violet": "#A98BF2", "blue": "#7FA8F2", "lilac": "#A98BF2", "sky": "#7FA8F2"}
 # Dark mode: the same blocks, a touch dimmer. Buttons and badges turn deep instead, with pale words.
 DEEP = {"violet": (("#2B2650", "#3A2F6A", "#4C3D85", "#3B3A78"), "#E0D5FC"), "blue": (("#25294F", "#27406B", "#2F5288", "#2A5272"), "#D2E2FC"),
         "green": (("#24304A", "#1E4A44", "#28604F", "#25565C"), "#C9F3E3")}
 # Score bars: along the bar, from the hue to a paler neighbour.
 BAR = {"high": ("#F47576", "#F6AAB1"), "brand": ("#AB75FA", "#80A7FA"), "low": ("#62D0AE", "#A5E8D2"), "moderate": ("#F7BC58", "#FDDD9F")}
-# Small loose pieces: the packed terminal rows and the puff.
-BITS = ("#C9A6FB", "#9DB9FB", "#FBB7A6", "#A5E8D2", "#F3B5DB", "#FDD68F")
 LABEL = {
     "shell": "Shell", "fs_write": "Write files", "fs_read": "Read files", "secrets": "Credentials", "code_host": "Code hosts",
     "messaging": "Messages", "data_store": "Databases", "docs": "Docs", "cloud": "Cloud", "payments": "Payments",
@@ -153,6 +152,30 @@ class Art:
         fr = [(0, off), (t0, off), (t0 + fade, on), (t1 - .3, on), (t1, out), (self.P, out)]
         keep = t1 >= self.P - .01 if still is None else still
         return ("" if keep else 'opacity="0" ') + self.anim(fr)
+
+    def comes(self, t: float, dur: float = .45, off: str = "opacity:0", on: str = "opacity:1") -> str:
+        """Arrives at time t and stays for the long rest, then steps back just before the loop."""
+        return self.anim([(0, off), (t, off), (t + dur, on), (self.P - .7, on), (self.P - .1, off), (self.P, off)])
+
+    def goes(self, t: float, dur: float = .3) -> str:
+        """The reverse: there at the start, gone from time t. Not in the still picture."""
+        return 'opacity="0" ' + self.comes(t, dur, "opacity:1", "opacity:0")
+
+    def drawn(self, t: float, dur: float) -> str:
+        """A line drawn from its start at time t."""
+        return 'pathLength="1" stroke-dasharray="1 1" ' + self.comes(t, dur, "stroke-dashoffset:1", "stroke-dashoffset:0")
+
+    def ticks(self, x: float, y: float, runs, size: float, fill: str, anchor: str = "start") -> str:
+        """A score that runs through (start, seconds, from, to), one number at a time. The last one stays."""
+        steps = [(runs[0][2], 0.0)]
+        for t, dur, a, b in runs:
+            steps += [(v, t + dur * (i + 1) / abs(b - a)) for i, v in enumerate(range(a, b, 1 if b > a else -1)[1:] if abs(b - a) > 1 else [])] + [(b, t + dur)]
+        out = []
+        for i, (v, t) in enumerate(steps):
+            end = steps[i + 1][1] if i + 1 < len(steps) else self.P - .4
+            fr = [(0, "opacity:1"), (end, "opacity:0"), (self.P - .4, "opacity:1"), (self.P, "opacity:1")] if not i else [(0, "opacity:0"), (t, "opacity:1"), (end, "opacity:0"), (self.P, "opacity:0")]
+            out.append(f'<g {"" if i + 1 == len(steps) else chr(111) + "pacity=" + chr(34) + "0" + chr(34) + " "}{self.anim(fr, "steps(1,end)")}>' + self.text(x, y, str(v), size, fill, "h", anchor, -.044) + "</g>")
+        return "".join(out)
 
     def svg(self, frame: bool = True, card: float = 0) -> str:
         c, W, H = self.c, self.W, self.H
@@ -521,7 +544,8 @@ def answer(result, cap: str) -> tuple[str, str]:
 
 def compare(d, theme: str, narrow: bool) -> str:
     """One setup before and after the tool's own fixes. Readable without the text around it: the two
-    scores, then only the kinds of access that changed, in words, with what matters most first."""
+    scores, then only the kinds of access that changed, in words, with what matters most first. The right
+    side starts as a copy of the left. Each fix then turns one row and takes the score down with it."""
     y, h = d["before"], d["after"]
     sy, sh = y.summary(), h.summary()
     assert (y.agents, len(y.servers)) == (h.agents, len(h.servers))  # nothing was uninstalled
@@ -533,18 +557,18 @@ def compare(d, theme: str, narrow: bool) -> str:
     title = (f"The same setup before and after the fixes agent-blast-radius suggests. Score {sy['score']} to {sh['score']} of 100, high-risk findings {sy['findings']['high']} to {sh['findings']['high']}. "
              + " ".join(f"{LABEL[k]}: {a[1]}, then {b[1][0].lower() + b[1][1:]}." for k, (a, b) in words.items())
              + f" The other {same} kinds of access did not change, and {free} of {total} can still run without asking.")
+    P, first, each = 17.0, 1.3, .95  # whole loop, the first fix, and the time each one takes
+    turn = [first + each * i for i in range(len(changed))]
+    settled = turn[-1] + .55
     if narrow:
-        A = Art(360, 520, theme, title)
+        A = Art(360, 520, theme, title, P)
         cols, w, big, fs, ph, left, right = (18, 192), 150, 54, 13.5, 36, 18, 342
         y_name, y_num, y_bar, y_find, y_line, row0, step = 34, 85, 101, 128, 150, 180, 70
     else:  # the design's own layout
-        A = Art(1072, 564, theme, title)
+        A = Art(1072, 564, theme, title, P)
         cols, w, big, fs, ph, left, right = (311, 694), 312, 68, 16.3, 43, 38, 1006
         y_name, y_num, y_bar, y_find, y_line, row0, step = 40, 105, 125, 160, 193, 218, 62
     c = A.c
-    # the answers on the right spring once, then the picture stays still
-    A.rules.append(".p{transform-box:fill-box;transform-origin:center;animation:p .6s ease-out both}"
-                   "@keyframes p{0%{transform:scale(.97)}55%{transform:scale(1.015)}to{transform:none}}")
     gel, under, over = Gel(A), [], []
     mid = (cols[0] + w + cols[1]) / 2
 
@@ -557,13 +581,35 @@ def compare(d, theme: str, narrow: bool) -> str:
         for i, ln in enumerate(("Same setup,", "fixes applied")):
             over.append(A.text(left, 63 + 31 * i, ln, 25, c["ink"], "h"))
         over.append(A.text(left, 126, f"{sh['agents']} agents · {sh['mcp_servers']} MCP servers", 15, c["mute"]))
+    # the score after each fix, by the tool's own formula
+    left_open = dict(fy)
+    path = [sy["score"]]
+    for k in changed:
+        left_open[k] = fh[k]
+        path.append(round(100 * sum(WEIGHTS[q] * v for q, v in left_open.items()) / sum(WEIGHTS.values())))
+    assert path[-1] == sh["score"]
+    fs2 = 13.5 if narrow else 16
     for x, name, s in zip(cols, ("Before", "After"), (sy, sh)):
         n = s["findings"]["high"]
         over.append(A.text(x, y_name, name, 13.5 if narrow else 15.5, c["mute"]))
-        over.append(A.text(x - 1, y_num, str(s["score"]), big, c["score"] if n else c["number"], "h", track=-.044))
         over.append(A.text(x + (74 if narrow else 94), y_num - (1 if narrow else 2), "/ 100", 13.5 if narrow else 17, c["mute"]))
-        under.append(f'<rect x="{x}" y="{y_bar}" width="{w}" height="9" rx="4.5" fill="{c["track"]}"/>' + gel.bar(x, y_bar, w * s["score"] / 100, 9, "high" if n else "brand"))
-        over.append(A.text(x, y_find, f"{n} high-risk findings", 13.5 if narrow else 16, c["risk"] if n else c["good"], "h"))
+        under.append(f'<rect x="{x}" y="{y_bar}" width="{w}" height="9" rx="4.5" fill="{c["track"]}"/>')
+        if n:
+            over += [A.text(x - 1, y_num, str(s["score"]), big, c["score"], "h", track=-.044), A.text(x, y_find, f"{n} high-risk findings", fs2, c["risk"], "h")]
+            under.append(gel.bar(x, y_bar, w * s["score"] / 100, 9, "high"))
+            continue
+        # the right side: the number runs down, the bar follows, and red leaves with the last high-risk finding
+        runs = [(t, .55, a, b) for t, a, b in zip(turn, path, path[1:])]
+        over.append(f'<g {A.comes(settled - .3, .3, "color:" + c["score"], "color:" + c["number"])} color="{c["number"]}">' + A.ticks(x - 1, y_num, runs, big, "currentColor") + "</g>")
+        size = lambda v: f"transform:scaleX({v / sh['score']:.3f})"  # noqa: E731
+        shrink = [(0, size(path[0]))]
+        for t, a, b in zip(turn, path, path[1:]):
+            shrink += [(t, size(a)), (t + .55, size(b))]
+        shrink += [(P - .7, size(path[-1])), (P - .1, size(path[0])), (P, size(path[0]))]
+        under.append(f'<g transform="translate({x} 0)"><g {A.anim(shrink)}>' + gel.bar(0, y_bar, w * s["score"] / 100, 9, "brand")
+                     + f"<g {A.goes(settled - .3)}>" + gel.bar(0, y_bar, w * s["score"] / 100, 9, "high") + "</g></g></g>")
+        over += [f"<g {A.goes(settled - .3, .2)}>" + A.text(x, y_find, f"{sy['findings']['high']} high-risk findings", fs2, c["risk"], "h") + "</g>",
+                 f"<g {A.comes(settled - .05, .3)}>" + A.text(x, y_find, f"{n} high-risk findings", fs2, c["good"], "h") + "</g>"]
     arrow(y_name - 5 if narrow else 84, 6 if narrow else 12.5, c["arrow"])
     # what changed
     over.append(f'<path d="M{left} {y_line}H{right}" stroke="{c["line"]}"/>')
@@ -571,10 +617,13 @@ def compare(d, theme: str, narrow: bool) -> str:
         ry = row0 + step * i
         py = ry + 9 if narrow else ry
         over.append(A.text(left, ry, LABEL[k], 14.5, c["label"], "m") if narrow else A.text(left, ry + 28, LABEL[k], 18, c["label"], "r"))
-        for j, (x, (kind, text)) in enumerate(zip(cols, words[k])):
-            under.append(gel.box(x, py, w, ph, 9, kind, f'class="p" style="animation-delay:{.2 + .12 * i:.2f}s"' if j else "", shadow=True))
-            over.append(A.text(x + w / 2, py + ph / 2 + fs * .36, text, fs - (.8 if narrow else 0), gel.ink(kind), "h", "middle"))
+        (x0, x1), ((was, text0), (now, text1)), t = cols, words[k], turn[i]
+        write = lambda x, text, kind: A.text(x + w / 2, py + ph / 2 + fs * .36, text, fs - (.8 if narrow else 0), gel.ink(kind), "h", "middle")  # noqa: B023,E731
+        under += [gel.box(x0, py, w, ph, 9, was, shadow=True), gel.box(x1, py, w, ph, 9, now, shadow=True), f"<g {A.goes(t, .55)}>" + gel.box(x1, py, w, ph, 9, was, shadow=True) + "</g>"]
+        over += [write(x0, text0, was), f"<g {A.goes(t, .22)}>" + write(x1, text0, was) + "</g>", f"<g {A.comes(t + .25, .3)}>" + write(x1, text1, now) + "</g>"]
+        over.append(f'<g {A.comes(t - .15, .3, "opacity:.25")}>')
         arrow(py + ph / 2, 6 if narrow else 9, c["arrow"])
+        over.append("</g>")
     # what did not
     ny = 462 if narrow else 475
     over.append(f'<path d="M{left} {ny}H{right}" stroke="{c["line"]}"/>')
@@ -598,8 +647,11 @@ def links(result) -> dict[tuple[str, str, str], str]:
 
 
 def reach(d, theme: str, narrow: bool) -> str:
-    """Agents on the left, the tools they hold in the middle, what those can reach on the right."""
+    """Agents on the left, the tools they hold in the middle, what those can reach on the right.
+    Every name is there from the start. The lines run out from the agents, each kind of access takes its
+    colour when its line arrives, then the score and the findings follow. After that it rests."""
     r = d["demo"]
+    P = 20.0
     s, fac, edges = r.summary(), factors(r), links(r)
     agents, highs = r.agents, [f for f in r.findings if f.severity == "high" and not f.suppressed]
     tools = sorted({(a, v) for a, v, _ in edges}, key=lambda t: (agents.index(t[0]), t[1] != "builtin", t[1]))
@@ -628,7 +680,7 @@ def reach(d, theme: str, narrow: bool) -> str:
         y_key = end + 34
         y_risk = y_key + 94
         H = round(y_risk + 8 + sum(22 + 17 * len(w) + 9 for w in wrapped))
-        A = Art(360, H, theme, title)
+        A = Art(360, H, theme, title, P)
     else:
         top, pitch, x0, w0, x1, w1, x2, w2, h1, h2 = 174, 37, 38, 136, 244, 208, 648, 266, 28, 31
         for i, t in enumerate(tools):
@@ -640,63 +692,86 @@ def reach(d, theme: str, narrow: bool) -> str:
         y_cap = {k: top + (end - top) * (i + .5) / len(caps) for i, k in enumerate(caps)}
         y_key = end + 34
         y_risk = y_key + 62
-        A = Art(1072, round(y_risk + 28 * len(risks) + 28), theme, title)
+        A = Art(1072, round(y_risk + 28 * len(risks) + 28), theme, title, P)
     c, gel, light = A.c, Gel(A), theme == "light"
     line = {"free": "#EC7468" if light else "#F0897D", "some": "#E5A03C" if light else "#E9B25E", "asks": "#55BD9F" if light else "#5DB99E"}
     word = {k: gel.ink(k) if light else mix(PEARL[k][7], "#FFFFFF", .1) for k in STATE}
     pen = lambda st: f'stroke="{line[st]}" ' + ('stroke-width="1.4" stroke-dasharray="4.5 4"' if st == "asks" else 'stroke-width="2.1"')  # noqa: E731
 
+    # clock
+    t_agent = {a: .2 + .35 * i for i, a in enumerate(agents)}
+    t_tool = {t: t_agent[t[0]] + .75 + .05 * i for i, t in enumerate(tools)}
+    starts = {"asks": 1.9, "some": 2.5, "free": 2.8}
+    t_line = {}
+    for st, t0 in starts.items():
+        for i, k in enumerate(sorted((k for k in edges if edges[k] == st), key=lambda k: (y_tool[k[:2]], y_cap[k[2]]))):
+            t_line[k] = t0 + .055 * i
+    run = .8
+    t_cap = {k: min(t_line[e] for e in edges if e[2] == k and edges[e] == state[k]) + run - .2 for k in caps}
+    t_score = max(t_line.values()) + run - .3
+    t_risk = t_score + .9
     # heading and score
     if narrow:
         A.add(A.text(18, 38, "What your AI", 21, c["ink"], "h"), A.text(18, 63, "agents can reach", 21, c["ink"], "h"),
               A.text(18, 91, sub[0], 13, c["ink"], "m"), A.text(18, 111, sub[1], 12.5, c["mute"]),
-              A.text(342, 54, str(s["score"]), 46, c["score"], "h", "end", -.044), A.text(342, 72, f"/ 100, {grade(s['score'])}", 12.5, c["mute"], "r", "end"))
+              A.ticks(342, 54, [(t_score, 1.1, 0, s["score"])], 46, c["score"], "end"), A.text(342 - A.width(f", {grade(s['score'])}", 12.5), 72, "/ 100", 12.5, c["mute"], "r", "end"), f"<g {A.comes(t_score + 1, .3)}>" + A.text(342, 72, f", {grade(s['score'])}", 12.5, c["mute"], "r", "end") + "</g>")
         A.add(A.text(18, 154, "Agents and tools", 12.5, c["mute"]), A.text(x2, 154, "What they reach", 12.5, c["mute"]))
     else:
         A.add(A.text(38, 58, "What your AI agents can reach", 27, c["ink"], "h"),
               A.text(38, 90, " · ".join(sub), 16.5, c["body"]),
-              A.text(1034 - A.width(" / 100", 17) - 6, 74, str(s["score"]), 58, c["score"], "h", "end", -.044), A.text(1034, 72, "/ 100", 17, c["mute"], "r", "end"),
-              A.text(1034, 98, f"blast radius, {grade(s['score'])}", 14.5, c["mute"], "r", "end"),
+              A.ticks(1034 - A.width(" / 100", 17) - 6, 74, [(t_score, 1.1, 0, s["score"])], 58, c["score"], "end"), A.text(1034, 72, "/ 100", 17, c["mute"], "r", "end"),
+              A.text(1034 - A.width(f", {grade(s['score'])}", 14.5), 98, "blast radius", 14.5, c["mute"], "r", "end"), f"<g {A.comes(t_score + 1, .3)}>" + A.text(1034, 98, f", {grade(s['score'])}", 14.5, c["mute"], "r", "end") + "</g>",
               f'<path d="M38 122H1034" stroke="{c["line"]}"/>')
         for x, name in ((x0, "Agents"), (x1, "Their tools and MCP servers"), (x2, "What those can reach")):
             A.add(A.text(x, 154, name, 14.5, c["mute"]))
     # from agent to tool
     for a, v in tools:
         y0, y = y_agent[a], y_tool[a, v]
-        A.add(f'<path d="M{x1 - 8} {y0 + 14}V{y - 6:.1f}q0 6 6 6h2" fill="none" stroke="{c["ring"]}" stroke-width="1.3"/>' if narrow else
-              f'<path d="M{x0 + w0} {y0:.1f}C{x0 + w0 + 42} {y0:.1f} {x1 - 42} {y:.1f} {x1} {y:.1f}" fill="none" stroke="{c["ring"]}" stroke-width="1.3"/>')
+        A.add(f'<path d="M{x1 - 8} {y0 + 14}V{y - 6:.1f}q0 6 6 6h2" fill="none" stroke="{c["ring"]}" stroke-width="1.3" {A.drawn(t_tool[a, v] - .6, .6)}/>' if narrow else
+              f'<path d="M{x0 + w0} {y0:.1f}C{x0 + w0 + 42} {y0:.1f} {x1 - 42} {y:.1f} {x1} {y:.1f}" fill="none" stroke="{c["ring"]}" stroke-width="1.3" {A.drawn(t_tool[a, v] - .6, .6)}/>')
     # from tool to access: every line gets its own place on both boxes, so lines never lie on each other
     order = lambda ks, at: {k: i - (len(ks) - 1) / 2 for i, k in enumerate(sorted(ks, key=at))}  # noqa: E731
     out = {t: order([k for k in edges if k[:2] == t], lambda k: y_cap[k[2]]) for t in tools}
     into = {k: order([e for e in edges if e[2] == k], lambda e: y_tool[e[:2]]) for k in caps}
+    gleams: list[str] = []
     for st in ("asks", "some", "free"):
         for k in (k for k in edges if edges[k] == st):
             a, b = x1 + w1, x2
             ya, yb = y_tool[k[:2]] + out[k[:2]][k] * 3.3, y_cap[k[2]] + into[k[2]][k] * (5 if narrow else 4.4)
             path = f'd="M{a} {ya:.1f}C{a + (b - a) * .5:.1f} {ya:.1f} {a + (b - a) * .5:.1f} {yb:.1f} {b} {yb:.1f}" fill="none"'
-            if st != "asks":  # a gap in the lines it crosses
-                A.add(f'<path {path} stroke="{c["bg"]}" stroke-width="4.2"/>')
-            A.add(f"<path {path} {pen(st)}/>")
+            t = t_line[k]
+            if st == "asks":  # already dashed, so it fades in
+                A.add(f"<path {path} {pen(st)} {A.comes(t, run)}/>")
+                continue
+            draw = A.drawn(t, run)
+            A.add(f'<path {path} stroke="{c["bg"]}" stroke-width="4.2" {draw}/>', f"<path {path} {pen(st)} {draw}/>")
+            if st == "free":  # while it rests, a faint light runs along the lines that never ask
+                w = t_risk + 2.2 + .13 * caps.index(k[2])
+                gleam = A.anim([(0, "stroke-dashoffset:.08"), (w, "stroke-dashoffset:.08"), (w + 2.6, "stroke-dashoffset:-1"), (w + 5.4, "stroke-dashoffset:-1"), (w + 5.41, "stroke-dashoffset:.08"), (w + 8, "stroke-dashoffset:-1"), (P, "stroke-dashoffset:-1")], "ease-in-out")
+                gleams.append(f'<path {path} stroke="#fff" stroke-opacity="{.6 if light else .45}" stroke-width="2.1" pathLength="1" stroke-dasharray=".08 2" stroke-dashoffset="1.5" {gleam}/>')
+    A.add(f'<g class="mo">{"".join(gleams)}</g>')
     # boxes
     for a in agents:
         y = y_agent[a]
+        A.add(f'<g {A.comes(t_agent[a], .5, "opacity:.3")}>')
         if narrow:
             A.add(gel.box(18, y - 14, 110, 28, 9, "violet"), A.text(28, y + 4.6, AGENT[a], 13, gel.ink("violet"), "h"))
         else:
             A.add(gel.box(x0, y - 21, w0, 42, 11, "violet", shadow=True), A.text(x0 + w0 / 2, y + 5.8, AGENT[a], 16.3, gel.ink("violet"), "h", "middle"))
+        A.add("</g>")
     for a, v in tools:
         y, name = y_tool[a, v], "built-in tools" if v == "builtin" else v
-        A.add(f'<rect x="{x1}" y="{y - h1 / 2:.1f}" width="{w1}" height="{h1}" rx="7" fill="{c["soft"]}" stroke="{c["hair"]}"/>',
+        A.add(f'<g {A.comes(t_tool[a, v] - .1, .4, "opacity:.45")}>', f'<rect x="{x1}" y="{y - h1 / 2:.1f}" width="{w1}" height="{h1}" rx="7" fill="{c["soft"]}" stroke="{c["hair"]}"/>',
               A.text(x1 + (8 if narrow else 12), y + (4.2 if narrow else 5.2), name, 12 if narrow else 14.8, c["label"], "m"))
         if not narrow:
             A.add(A.text(x1 + w1 - 11, y + 4.6, AGENT[a], 12.5, c["mute"], "r", "end"))
+        A.add("</g>")
     for k in caps:
         y, st = y_cap[k], state[k]
-        A.add(gel.box(x2, y - h2 / 2, w2, h2, 8, st, shadow=True))
-        if narrow:
-            A.add(A.text(x2 + 11, y - 2.6, LABEL[k], 13, gel.ink(st), "h"), A.text(x2 + 11, y + 11.8, STATE[st], 11.5, gel.ink(st)))
-        else:
-            A.add(A.text(x2 + 13, y + 5.2, CAPABILITIES[k], 14.6, gel.ink(st), "s"), A.text(x2 + w2 + 11, y + 5, STATE[st], 14, word[st], "m"))
+        name = (lambda ink: A.text(x2 + 11, y - 2.6, LABEL[k], 13, ink, "h")) if narrow else (lambda ink: A.text(x2 + 13, y + 5.2, CAPABILITIES[k], 14.6, ink, "s"))  # noqa: B023
+        word_at = A.text(x2 + 11, y + 11.8, STATE[st], 11.5, gel.ink(st)) if narrow else A.text(x2 + w2 + 11, y + 5, STATE[st], 14, word[st], "m")
+        A.add(f'<rect x="{x2}" y="{y - h2 / 2:.1f}" width="{w2}" height="{h2}" rx="8" fill="{c["soft"]}" stroke="{c["hair"]}"/>', f"<g {A.goes(t_cap[k], .4)}>{name(c['mute'])}</g>",
+              f"<g {A.comes(t_cap[k], .4)}>{gel.box(x2, y - h2 / 2, w2, h2, 8, st, shadow=True)}{name(gel.ink(st))}{word_at}</g>")
     # key
     x = 18 if narrow else 38
     for i, (st, text) in enumerate(zip(STATE, ("runs without asking you", "pre-approved for a narrow scope", "asks you first"))):
@@ -706,16 +781,18 @@ def reach(d, theme: str, narrow: bool) -> str:
         x += 0 if narrow else 37 + A.width(text, size) + 34
     # the worst of it
     left, right = (18, 342) if narrow else (38, 1034)
-    A.add(f'<path d="M{left} {y_risk - 32:.1f}H{right}" stroke="{c["line"]}"/>', A.text(left, y_risk, f"{len(highs)} high-risk findings", 14 if narrow else 16, c["risk"], "h"))
+    A.add(f'<path d="M{left} {y_risk - 32:.1f}H{right}" stroke="{c["line"]}"/>', '<g ' + A.comes(t_risk - .2, .45, "opacity:.3") + '>' + A.text(left, y_risk, f"{len(highs)} high-risk findings", 14 if narrow else 16, c["risk"], "h") + "</g>")
     y = y_risk + (24 if narrow else 30)
     wide = max(A.width(a, 14.8, "s") for a, _, _ in risks) + 18
     for i, (a, text, file) in enumerate(risks):
+        A.add(f'<g {A.comes(t_risk + .22 * i, .45, "opacity:.3")}>')
         if narrow:
             A.add(A.text(left, y, a, 12.5, c["ink"], "s"), *(A.text(left, y + 17 * (j + 1), ln, 12.5, c["body"]) for j, ln in enumerate(wrapped[i])))
             y += 22 + 17 * len(wrapped[i]) + 5
         else:
             A.add(A.text(left, y, a, 14.8, c["ink"], "s"), A.text(left + wide, y, text, 14.8, c["body"]), A.text(right, y, file, 13.5, c["mute"], "r", "end"))
             y += 28
+        A.add("</g>")
     return A.svg(card=150 if narrow else 210)
 
 
@@ -756,9 +833,10 @@ class Mascot:
     changes: risk is only the status dot at its lower right, coral with an exclamation mark for high."""
 
     W, H = 384, 432  # one frame, with the body standing at y = 368 and centred on x = 183
-    MID = (183, 215)
-    STEPS = 15
     DOT = (269, 317, 41)  # centre and radius of the status dot
+    # its outline, measured from calm.webp: height, left edge, right edge
+    EDGE = ((42, 128, 172), (52, 113, 190), (64, 104, 271), (76, 98, 281), (100, 93, 290), (124, 86, 293), (148, 73, 299), (172, 60, 307), (196, 50, 315), (220, 45, 320),
+            (244, 43, 322), (268, 47, 322), (292, 54, 318), (316, 67, 310), (340, 88, 291), (352, 105, 264), (366, 140, 226))
 
     def __init__(self, art: Art):
         self.a = art
@@ -782,11 +860,16 @@ class Mascot:
     def high(self, ground: str) -> str:
         return self.calm() + self.dot(ground)
 
-    def morph(self, t: float, dur: float) -> str:
-        """Cloud to ball to frog, played once from time t."""
-        n = self.STEPS
-        fr = [(0, "transform:none")] + [(t + dur * i / n, f"transform:translateX({-self.W * i}px)") for i in range(1, n)]
-        return f'<svg width="{self.W}" height="{self.H}" viewBox="0 0 {self.W} {self.H}"><g {self.a.anim(fr, "steps(1,end)")}>{self._image("morph", n)}</g></svg>'
+    def slices(self, n: int) -> list[tuple[float, float, float, float]]:
+        """The body cut into n level bars: x, y, width, height."""
+        top, step, out = self.EDGE[0][0] - 2, (self.EDGE[-1][0] - self.EDGE[0][0] + 4) / n, []
+        for i in range(n):
+            y = min(self.EDGE[-1][0], max(self.EDGE[0][0], top + step * (i + .5)))
+            (y0, a0, b0), (y1, a1, b1) = next((p, q) for p, q in zip(self.EDGE, self.EDGE[1:]) if p[0] <= y <= q[0])
+            f = (y - y0) / (y1 - y0)
+            a, b = a0 + (a1 - a0) * f, b0 + (b1 - b0) * f
+            out.append((a, top + step * i + step * .09, b - a, step * .82))
+        return out
 
     def tray(self, x: float, y: float, size: float, high: bool) -> str:
         """The menu bar icon. At this size the dot is plain."""
@@ -894,7 +977,7 @@ def terminal(A: Art, d, narrow: bool) -> tuple:
     screen at the end, so the next scene can pick it up from there."""
     out = render.terminal(d["demo"], color=True).split("\n")
     out += ["Wrote blast-radius.svg and blast-radius.html (demo data)", "Posting it? Add --share to hide paths, hosts and names."]
-    P = 19.0
+    P = 8.9
     cmd = "silex-blast-radius --demo"
     if narrow:
         pad, size, lh, bar, foot = 14, 11, 17, 34, 62
@@ -903,7 +986,8 @@ def terminal(A: Art, d, narrow: bool) -> tuple:
     c, cw = A.c, size * .6
     cols = int((A.W - 2 * pad) / cw)
     grants = {f"  {t}" for t in ("limited", "asks first", "no approval")}
-    say = {"no approval": Gel(A).ink("free"), "limited": Gel(A).ink("some"), "asks first": Gel(A).ink("asks")} if c["bg"] == "#FFFFFF" else {"no approval": "#FBBBA9", "limited": "#FDD68F", "asks first": "#A5E8D2"}
+    gel = Gel(A)
+    say = {"no approval": gel.ink("free"), "limited": gel.ink("some"), "asks first": gel.ink("asks")}
     colour = {"0": c["body"], "1": c["ink"], "31": say["no approval"], "1;31": c["risk"], "33": say["limited"], "1;33": say["limited"], "90": c["mute"], "32": c["good"], "1;32": c["good"]}
     rows, src = [], []
     for i, line in enumerate(out):
@@ -922,9 +1006,9 @@ def terminal(A: Art, d, narrow: bool) -> tuple:
     lead = 2  # prompt and a blank line
     vis = int((bottom - y0) / lh)
     # clock
-    t_type, t_out = .5, 2.5
-    t_rows = 5.2
-    t_scroll, t_find = 10.0, 11.6
+    t_type, t_out = .3, 1.55
+    t_rows = 3.2
+    t_scroll, t_find = 5.5, 6.3
     assert i_find + lead > vis
     shift = -(i_find + lead) * lh
 
@@ -942,24 +1026,23 @@ def terminal(A: Art, d, narrow: bool) -> tuple:
     def y_of(i: int) -> float:
         return y0 + (i + lead) * lh
 
-    def band(a: int, b: int, t0: float, t1: float) -> str:
-        return (f'<rect opacity="0" {A.anim([(0, "opacity:0"), (t0, "opacity:0"), (t0 + .4, "opacity:1"), (t1, "opacity:1"), (t1 + .4, "opacity:0"), (P, "opacity:0")])} '
-                f'x="{pad - 10}" y="{y_of(a) - lh * .72 - 1:.1f}" width="{A.W - 2 * pad + 20}" height="{(b - a + 1) * lh + 1:.1f}" rx="6" fill="{c["risk"]}" fill-opacity=".08"/>')
+    def band(a: int, b: int, t0: float, t1: float, kind: str, strength: float) -> str:
+        """A pearl block behind the rows that matter now."""
+        fade = A.anim([(0, "opacity:0"), (t0, "opacity:0"), (t0 + .3, "opacity:1"), (t1, "opacity:1"), (t1 + .25, "opacity:0"), (P, "opacity:0")])
+        return f'<g opacity="0" {fade}><g opacity="{strength}">' + gel.box(pad - 10, y_of(a) - lh * .72 - 1, A.W - 2 * pad + 20, (b - a + 1) * lh + 1, 7, kind) + "</g></g>"
 
-    A.add(band(i_score, i_agent - 2, 3.0, t_rows - .4))
-    green = c["good"]
-    A.add(f'<rect opacity="0" {A.anim([(0, "opacity:0"), (t_find + 2.6, "opacity:0"), (t_find + 3.0, "opacity:1"), (P - .4, "opacity:1"), (P, "opacity:0")])} '
-          f'x="{pad - 10}" y="{y_of(i_fix) - lh * .72 - 1:.1f}" width="{A.W - 2 * pad + 20}" height="{(i_next - i_fix) * lh + 1:.1f}" rx="6" fill="{green}" fill-opacity=".09"/>')
+    A.add(band(i_score, i_agent - 2, 1.85, t_rows - .3, "high", .3 if gel.light else .16))
+    A.add(band(i_fix, i_next - 1, t_find + .45, P - .3, "asks", .85 if gel.light else .16))
     # prompt, typed one letter at a time
     A.add(A.text(pad, y0, "$", size, c["good"], "b"))
     for k, ch in enumerate(cmd):
         if ch != " ":
-            t = t_type + k * .06
+            t = t_type + k * .042
             A.add(f'<g {A.anim([(0, "opacity:0"), (t, "opacity:0"), (t + .01, "opacity:1"), (P - .02, "opacity:1"), (P, "opacity:0")], "linear")}>'
                   + A.text(pad + (k + 2) * cw, y0, ch, size, c["ink"], "b") + "</g>")
     # cursor
     tcur = [(0, "opacity:1;transform:none"), (t_type, "opacity:1;transform:none")]
-    end = t_type + len(cmd) * .06
+    end = t_type + len(cmd) * .042
     tcur += [(end, f"opacity:1;transform:translateX({len(cmd) * cw:.1f}px)"), (t_out - .02, f"opacity:1;transform:translateX({len(cmd) * cw:.1f}px)"), (t_out, "opacity:0"), (P - .02, "opacity:0"), (P, "opacity:1;transform:none")]
     A.add(f'<rect class="mo {A.anim(tcur, "linear")[7:-1]}" x="{pad + 2 * cw:.1f}" y="{y0 - size * .85:.1f}" width="{cw:.1f}" height="{size * 1.1:.1f}" fill="{c["ink"]}" fill-opacity=".8"/>')
     # output
@@ -967,9 +1050,9 @@ def terminal(A: Art, d, narrow: bool) -> tuple:
         if not plain_rows[i].strip() or i > i_find + vis + 1:
             continue
         if i < i_agent:
-            t = t_out + .12 * i
+            t = t_out + .05 * i
         elif i < i_block:
-            t = t_rows + .16 * (i - i_agent)
+            t = t_rows + .07 * (i - i_agent)
         else:
             t = t_scroll - .4
         g, x = "", 0
@@ -986,29 +1069,33 @@ def terminal(A: Art, d, narrow: bool) -> tuple:
             if run.strip():
                 bold = code.startswith("1") or run.strip() in ("HIGH", "MEDIUM", "LOW")
                 lpad = len(run) - len(run.lstrip())
-                col = c["risk"] if run.strip() == "HIGH" else say.get(run.strip(), colour[code])
+                kind = {"HIGH": "high", "no approval": "free", "limited": "some", "asks first": "asks"}.get(run.strip())
+                if kind:  # the answer sits on a small pearl block of its own colour
+                    g += gel.box(pad + (x + lpad) * cw - 4, y_of(i) - size * .95, len(run.strip()) * cw + 8 - 2 * (kind == "high"), size * 1.35, 5, kind)
+                col = gel.ink(kind) if kind else colour[code]
                 g += A.text(pad + (x + lpad) * cw, y_of(i), run.strip(), size, col, "b" if bold else "c")
             x = e
         # rows above the findings leave once they have scrolled away, which also saves drawing them
-        A.add(f"<g {A.show(t, t_find + .3 if i < i_find else P, 0, .25, still=True)}>{g}</g>")
+        A.add(f"<g {A.show(t, t_find + .2 if i < i_find else P, 0, .2, still=True)}>{g}</g>")
     A.add("</g>")
     # one finding at a time: the rest of the list steps back
-    A.add(f'<g clip-path="url(#v)"><rect opacity="0" {A.anim([(0, "opacity:0"), (t_find, "opacity:0"), (t_find + .7, "opacity:1"), (P - .4, "opacity:1"), (P, "opacity:0")])} '
+    A.add(f'<g clip-path="url(#v)"><rect opacity="0" {A.anim([(0, "opacity:0"), (t_find, "opacity:0"), (t_find + .5, "opacity:1"), (P - .4, "opacity:1"), (P, "opacity:0")])} '
           f'x="1" y="{y_of(i_next) + shift - lh * .72:.1f}" width="{A.W - 2}" height="{A.H}" fill="{c["bg"]}" fill-opacity=".72"/></g>')
     if narrow:  # grant lines run past the edge of a phone; say so with a fade
         A.add(f'<rect x="{A.W - 27}" y="{y_of(i_agent):.1f}" width="26" height="{bottom - y_of(i_agent):.1f}" fill="url(#e)" {A.anim([(0, "opacity:0"), (t_rows, "opacity:0"), (t_rows + .3, "opacity:1"), (t_scroll, "opacity:1"), (t_scroll + .8, "opacity:0"), (P, "opacity:0")])} opacity="0"/>')
     A.add(f'<rect x="1" y="{bottom - 34}" width="{A.W - 2}" height="34" fill="url(#f)"/></g>')
     # what to look at, one line at a time
     A.add(f'<path d="M.5 {bottom}H{A.W - .5}" stroke="{c["hair"]}"/>')
-    cuts = [0, t_rows - .3, t_scroll + .6, P]
+    cuts = [0, t_rows - .2, t_scroll + .4, P]
     caps = ["One command. Nothing leaves your machine.", "What each agent can do, and whether it asks.", "Each risk, where it comes from, and the fix."]
     for k, t in enumerate(caps):
         A.add(f"<g {A.show(cuts[k] + (.1 if k else 0), cuts[k + 1], 5, still=k == 1)}>" + A.text(pad, bottom + (28 if narrow else foot / 2 + 5), t, 13.5 if narrow else 15, c["ink"], "m") + "</g>")
     seg = 104 if narrow else 40
     A.progress(pad if narrow else A.W - pad - 3 * seg - 12, bottom + (44 if narrow else foot / 2 - 1), cuts, seg)
     seen = [(rows[i], pad, y_of(i) + shift, i >= i_next) for i in range(i_find, len(rows)) if y_of(i) + shift < bottom + lh * .3 and plain_rows[i].strip()]
-    band_at = (pad - 10, y_of(i_fix) + shift - lh * .72 - 1, A.W - 2 * pad + 20, (i_next - i_fix) * lh + 1)
-    return seen, band_at, colour, size, lh, bar, foot
+    fix = range(i_fix, i_next)
+    seen = [(row, x, y, dim, next((i for i in fix if rows[i] is row), None) is not None) for row, x, y, dim in seen]
+    return seen, colour, size, bar
 
 
 def row_art(A: Art, row, size: float, colour: dict) -> str:
@@ -1024,139 +1111,109 @@ def row_art(A: Art, row, size: float, colour: dict) -> str:
             g += (f'<path d="M{ax + 1.2:.1f} {-size * .7:.1f}V{-size * .28:.1f}H{ax + cw:.1f}m-2.6-2.4l2.6 2.4l-2.6 2.4" fill="none" stroke="{colour[code]}" stroke-width="1.1"/>')
             run = run.replace("↳", " ")
         if run.strip():
-            bold = code.startswith("1") or run.strip() in ("HIGH", "MEDIUM", "LOW")
-            g += A.text((x + len(run) - len(run.lstrip())) * cw, 0, run.strip(), size, A.c["risk"] if run.strip() == "HIGH" else colour[code], "b" if bold else "c")
+            at, high = (x + len(run) - len(run.lstrip())) * cw, run.strip() == "HIGH"
+            if high:
+                g += Gel(A).box(at - 4, -size * .95, len(run.strip()) * cw + 6, size * 1.35, 5, "high")
+            g += A.text(at, 0, run.strip(), size, Gel(A).ink("high") if high else colour[code], "b" if high or code.startswith("1") else "c")
         x = e
     return g
 
 
 def demo(d, theme: str, narrow: bool) -> str:
-    """First the full-frame terminal, start to finish. Then its text packs together and, with a puff,
-    becomes the frog on the desktop. A click on the frog opens the app's panel."""
+    """First the full-frame terminal. Its rows turn into coloured bars, the bars gather into the shape of
+    the frog and fade into it. A circle is drawn round the frog and opens into the desktop, where the frog
+    sits in the lower right. A click opens the app's panel."""
     r = d["demo"]
-    s, L = r.summary(), strings()
-    P, S = 33.0, 18.6  # whole loop, and where the terminal scene hands over
+    s = r.summary()
+    P, S = 18.6, 8.6  # whole loop, and where the terminal scene hands over
     title = (f"silex-blast-radius --demo runs in a terminal: blast radius score {s['score']} of 100, every kind of access each agent has, and the findings with their fixes. "
-             f"Then the text packs together and puffs into a small cloud that becomes the Silex frog on a desktop. A click on the frog opens its panel: {s['score']} of 100, {grade(s['score'])}, and what to fix.")
-    A = Art(360, 470, theme, title, P) if narrow else Art(880, 520, theme, title, P)
+             f"Then the text turns into coloured bars that gather and become the Silex frog. A circle is drawn round it and it becomes a desktop pet. A click on the frog opens its panel: {s['score']} of 100, {grade(s['score'])}, and what to fix.")
+    A = Art(360, 560, theme, title, P) if narrow else Art(880, 520, theme, title, P)
     c = A.c
-
-    # the desktop waits behind the terminal
     foot = 62 if narrow else 56
     stage = A.H - foot
+    # clock: rows to bars, bars gather, frog, circle, desktop, corner, warning, click
+    t_bar, t_in = S + .32, S + 1.1
+    t_fade, t_frog = S + 1.35, S + 2.0
+    t_ring, t_shut = t_frog + .2, t_frog + .95
+    t_desk = t_shut + .7
+    t_side = t_desk + .1
+    t_red = t_side + .85
+    click = t_red + .95
+    # the frog: in the middle when it forms, a fifth smaller in the corner of the desktop
+    F, pan = ([(180, 324, 119), (290, 484, 95)], (16, 34, 390, 400, .84)) if narrow else ([(440, 326, 144), (778, 446, 115)], (190, 31, 526, 462, .92))
+    spots = [Mascot.at(*f) for f in F]
+    fx, fy, k = spots[0]
+    pet, gel = Mascot(A), Gel(A)
+
     after = A.anim([(0, "opacity:0"), (S, "opacity:0"), (S + .01, "opacity:1"), (P - .5, "opacity:1"), (P, "opacity:0")], "linear")
     A.add(f'<g {after}><clipPath id="ds"><path d="M1 {stage}V12A11 11 0 0 1 12 1H{A.W - 12}A11 11 0 0 1 {A.W - 1} 12V{stage}Z"/></clipPath><g clip-path="url(#ds)">'
-          f'<rect width="{A.W}" height="{stage}" fill="{c["desk"]}"/><rect width="{A.W}" height="26" fill="{c["bg"]}"/><path d="M0 26.5H{A.W}" stroke="{c["hair"]}"/>')
-    for x, w in ((14, 12), (36, 34), (78, 26), (112, 30)):
-        A.add(f'<rect x="{x}" y="10" width="{w}" height="6" rx="3" fill="{c["ring"]}"/>')
-    slot = len(A.o)  # the terminal is drawn before the frog scene but sits on top of the desktop
+          f'<rect width="{A.W}" height="{stage}" fill="{c["bg"]}"/>')
+    slot = len(A.o)  # the terminal is drawn before the frog scene but sits on top of it
     A.add("")
     start = len(A.o)
     A.add(f'<g opacity="0" {A.anim([(0, "opacity:1"), (S, "opacity:1"), (S + .01, "opacity:0"), (P - .5, "opacity:0"), (P, "opacity:1")], "linear")}>'
           f'<rect x="1" y="1" width="{A.W - 2}" height="{A.H - 2}" rx="11" fill="{c["bg"]}"/>')
-    seen, band, colour, size, lh, bar, _foot = terminal(A, d, narrow)
+    seen, colour, size, bar = terminal(A, d, narrow)
     A.add("</g>")
     term, A.o = A.o[start:], A.o[:slot]
 
-    # frog: in the middle when it appears, then to the side for the click
-    if narrow:
-        F = [(180, 372, 170), (240, 378, 132)]
-        pan, note, bub = (16, 30, 390, 442, .84), (24, 38, 312), (24, 116)
-    else:
-        F = [(440, 418, 206), (740, 426, 146)]
-        pan, note, bub = (120, 31, 526, 462, .92), (520, 42, 336), (152, 150)
-    spots = [Mascot.at(*f) for f in F]
-    fx, fy, k = spots[0]
-    mx, my = fx + Mascot.MID[0] * k, fy + Mascot.MID[1] * k
-    t_pack, t_go, shut = S + .75, S + 1.05, S + 1.62
-    t_frog = shut + 1.05  # the cloud has become the frog
-    t_red = t_frog + .95
-    t_say = t_red + .8
-    t_side, click = t_say + 2.6, t_say + 3.7
-
-    # the terminal's own window closes in around the text
-    cx, cy = A.W / 2, stage / 2 + 6
-    mini = lambda q, o: f"opacity:{o};transform:translate({cx * (1 - q):.1f}px,{cy * (1 - q):.1f}px) scale({q})"  # noqa: E731
-    box = A.anim([(0, mini(1, 1)), (S, mini(1, 1)), (S + .55, mini(.6, 1)), (t_go - .1, mini(.34, 0)), (P, mini(.34, 0))], "cubic-bezier(.5,0,.3,1)")
-    A.add(f'<g opacity="0" {box}><rect x=".5" y=".5" width="{A.W - 1}" height="{stage - .5}" rx="11.5" fill="{c["bg"]}" stroke="{c["hair"]}"/>'
-          f'<path d="M.5 {bar}V12A11.5 11.5 0 0 1 12 .5H{A.W - 12}A11.5 11.5 0 0 1 {A.W - .5} 12V{bar}Z" fill="{c["soft"]}" stroke="{c["hair"]}"/>'
+    # the window's own bar steps back
+    A.add(f'<g opacity="0" {A.anim([(0, "opacity:1"), (S + .1, "opacity:1"), (S + .6, "opacity:0"), (P, "opacity:0")])}><path d="M.5 {bar}V12A11.5 11.5 0 0 1 12 .5H{A.W - 12}A11.5 11.5 0 0 1 {A.W - .5} 12V{bar}Z" fill="{c["soft"]}" stroke="{c["hair"]}"/>'
           + "".join(f'<circle cx="{(14 if narrow else 26) + 4 + 16 * i}" cy="{bar / 2 + .5}" r="4.5" fill="none" stroke="{c["ring"]}" stroke-width="1.5"/>' for i in range(3))
-          + A.text(A.W / 2, bar / 2 + 4.5, "acme-api", 12.5, c["mute"], "m", "middle")
-          + f'<g {A.anim([(0, "opacity:1"), (S, "opacity:1"), (S + .3, "opacity:0"), (P, "opacity:0")])}><rect x="{band[0]}" y="{band[1]:.1f}" width="{band[2]}" height="{band[3]:.1f}" rx="6" fill="{c["good"]}" fill-opacity=".09"/></g></g>')
-    # every row on screen: shrink with the window, pack into a solid block, vanish into one point
-    n, cw = len(seen), size * .6
-    for i, (row, X, Y, dim) in enumerate(seen):
+          + A.text(A.W / 2, bar / 2 + 4.5, "acme-api", 12.5, c["mute"], "m", "middle") + "</g>")
+    # the circle: drawn round the frog, then it opens and is the desktop
+    R, mx, my = 214 * k, fx + 183 * k, fy + 208 * k
+    far = math.hypot(max(mx, A.W - mx), max(my, stage - my)) / R + .1
+    A.images["ring"] = f'<linearGradient id="ring" x2="1" y2="1"><stop stop-color="{BAR["brand"][0]}"/><stop offset="1" stop-color="{BAR["brand"][1]}"/></linearGradient>'
+    disc = A.anim([(0, "opacity:0;transform:scale(1)"), (t_shut - .25, "opacity:0;transform:scale(1)"), (t_shut + .1, "opacity:1;transform:scale(1)"), (t_desk, f"opacity:1;transform:scale({far:.2f})"), (P, f"opacity:1;transform:scale({far:.2f})")], "cubic-bezier(.5,0,.4,1)")
+    draw = A.anim([(0, "opacity:0;stroke-dashoffset:1"), (t_ring - .01, "opacity:0;stroke-dashoffset:1"), (t_ring, "opacity:1;stroke-dashoffset:1"), (t_shut, "opacity:1;stroke-dashoffset:0"), (t_shut + .12, "opacity:1;stroke-dashoffset:0"),
+                   (t_shut + .4, "opacity:0;stroke-dashoffset:0"), (P, "opacity:0;stroke-dashoffset:0")], "cubic-bezier(.4,0,.3,1)")
+    A.add(f'<g transform="translate({mx:.1f} {my:.1f})"><circle r="{R:.1f}" fill="{c["desk"]}" transform="scale({far:.2f})" {disc}/>'
+          f'<g transform="rotate(-90)"><circle r="{R:.1f}" fill="none" stroke="url(#ring)" stroke-width="3.5" stroke-linecap="round" pathLength="1" stroke-dasharray="1 1" opacity="0" {draw}/></g></g>')
+    # menu bar, with the app's tray frog and later the score
+    A.add(f'<g {A.show(t_desk - .25, P, -10, .35, still=True)}><rect width="{A.W}" height="26" fill="{c["bg"]}"/><path d="M0 26.5H{A.W}" stroke="{c["hair"]}"/>'
+          + "".join(f'<rect x="{x}" y="10" width="{w}" height="6" rx="3" fill="{c["ring"]}"/>' for x, w in ((14, 12), (36, 34), (78, 26), (112, 30)))
+          + f'<g {A.show(0, t_red + .2, still=False)}>' + pet.tray(A.W - 60, 2, 23, False) + "</g>"
+          + f'<g {A.show(t_red, P, still=True)}>' + pet.tray(A.W - 60, 2, 23, True) + A.text(A.W - 14, 17.5, str(s["score"]), 12, c["ink"], "s", "end") + "</g></g>")
+
+    # every row on screen turns into a bar where it stands; the bars gather as level slices of the frog
+    kinds, cw, bars = ("lilac", "free", "some", "sky", "asks"), size * .6, []
+    for i, ((row, X, Y, dim, fix), (u, v, w1, h1)) in enumerate(zip(seen, pet.slices(len(seen)))):
         plain = "".join(ch for ch, _ in row)
         lead = len(plain) - len(plain.lstrip())
-        soft = BITS
-        tone = c["risk_mark"] if "HIGH" in plain or "loop" in plain else c["beam"] if "fix:" in plain or row[-1][1] == "32" else soft[i % len(soft)]
-        w = (len(plain.rstrip()) - lead) * cw
-        dy = i - (n - 1) / 2
-        to = lambda u, v, sx, sy, o=1: f"opacity:{o};transform:translate({u - X:.1f}px,{v - Y:.1f}px) scale({sx},{sy})"  # noqa: B023,E731
-        q = .6
-        near = to(cx + (X - cx) * q, cy + (Y - cy) * q, q, q)
-        block = to(mx - (lead * cw + w / 2) * .42, my + dy * lh * .2 + size * .16, .42, .42)
-        go = t_go + .014 * (n / 2 - abs(dy))  # the outside goes first
-        a = A.anim([(0, "opacity:0;transform:none"), (S, "opacity:0;transform:none"), (S + .01, "opacity:1;transform:none"), (S + .55, near), (t_go - .05, block), (go, block),
-                    (go + .34, to(mx, my, .02, .1)), (go + .35, to(mx, my, .02, .1, 0)), (P, "opacity:0;transform:none")], "cubic-bezier(.5,0,.3,1)")
-        lit = A.anim([(0, "opacity:.28"), (S, "opacity:.28"), (S + .4, "opacity:1"), (P, "opacity:1")]) if dim else ""
-        solid = A.anim([(0, "opacity:0"), (t_pack - .15, "opacity:0"), (t_go - .05, "opacity:1"), (P, "opacity:1")], "linear")
-        A.add(f'<g transform="translate({X} {Y:.1f})"><g opacity="0" {a}><g {lit}>{row_art(A, row, size, colour)}</g>'
-              f'<rect x="{lead * cw:.1f}" y="{-size * .8:.1f}" width="{w:.1f}" height="{size:.1f}" rx="{size / 2:.1f}" fill="{tone}" opacity="0" {solid}/></g></g>')
+        w0 = (len(plain.rstrip()) - lead) * cw
+        w0 = min(w0, A.W - X - lead * cw - 10)
+        kind = "high" if "HIGH" in plain else "asks" if fix else kinds[i % len(kinds)]
+        text = A.anim([(0, "opacity:0"), (S, "opacity:0"), (S + .01, f"opacity:{.28 if dim else 1}"), (t_bar, "opacity:0"), (P, "opacity:0")], "linear")
+        A.add(f'<g transform="translate({X} {Y:.1f})"><g opacity="0" {text}>{row_art(A, row, size, colour)}</g></g>')
+        x1, y1, w1, h1 = fx + u * k, fy + v * k, w1 * k, h1 * k
+        dx, dy = X + lead * cw + w0 / 2 - x1 - w1 / 2, Y - size * .3 - y1 - h1 / 2
+        at = f"transform:translate({dx:.1f}px,{dy:.1f}px) scale({w0 / w1:.3f},{size * .9 / h1:.3f})"
+        go = t_bar + .02 * abs(i - len(seen) / 2) * .5
+        fly = A.anim([(0, "opacity:0;" + at), (S + .02, "opacity:0;" + at), (t_bar - .02, "opacity:1;" + at), (go, "opacity:1;" + at), (t_in, "opacity:1;transform:none"), (P, "opacity:1;transform:none")], "cubic-bezier(.55,0,.2,1)")
+        bars.append(f'<g transform="translate({x1 + w1 / 2:.1f} {y1 + h1 / 2:.1f})"><g {fly}><rect x="{-w1 / 2:.1f}" y="{-h1 / 2:.1f}" width="{w1:.1f}" height="{h1:.1f}" rx="{h1 / 2:.1f}" fill="{gel.fill(kind)}" stroke="{gel.edge(kind)}" stroke-opacity=".55" stroke-width=".8"/></g></g>')
+    gone = A.anim([(0, "opacity:1"), (t_fade, "opacity:1"), (t_frog, "opacity:0"), (P, "opacity:0")], "linear")
+    A.add(f'<g class="mo"><g opacity="0" {gone}>{"".join(bars)}</g></g>')
 
-    # menu bar: the app's tray frog shows up with it, then the score
-    pet = Mascot(A)
-    A.add(f'<g {A.show(t_frog, t_red + .3)}>' + pet.tray(A.W - 60, 2, 23, False) + "</g>")
-    A.add(f'<g {A.show(t_red + .1, P, still=True)}>' + pet.tray(A.W - 60, 2, 23, True) + A.text(A.W - 14, 17.5, str(s["score"]), 12, c["ink"], "s", "end") + "</g>")
-
-    # a cloud pops out of that point and turns into the frog, which checks what it swallowed
+    # the frog comes through the fading bars in the same place, then moves to its corner
     def put(p) -> str:
         return f"transform:translate({p[0]:.1f}px,{p[1]:.1f}px) scale({p[2]:.3f})"
 
-    move = A.anim([(0, put(spots[0])), (t_side, put(spots[0])), (t_side + .7, put(spots[1])), (P - .02, put(spots[1])), (P, put(spots[0]))])
-    sq = lambda a, b: f"transform:translate(183px,215px) scale({a},{b}) translate(-183px,-215px)"  # noqa: E731
-    born = A.anim([(0, "opacity:0;" + sq(.02, .02)), (shut - .12, "opacity:0;" + sq(.02, .02)), (shut - .1, "opacity:1;" + sq(.05, .05)), (shut + .16, "opacity:1;" + sq(1.2, 1.14)), (shut + .34, "opacity:1;" + sq(.92, .95)),
-                   (shut + .5, "opacity:1;" + sq(1.04, 1.03)), (shut + .66, "opacity:1;" + sq(1, 1)), (P, "opacity:1;" + sq(1, 1))], "ease-in-out")
     p = spots[1]
-    cloud = A.anim([(0, "opacity:1"), (t_frog, "opacity:1"), (t_frog + .01, "opacity:0")], "linear")
-    calm = A.anim([(0, "opacity:0"), (t_frog, "opacity:0"), (t_frog + .01, "opacity:1")], "linear")
+    move = A.anim([(0, put(spots[0])), (t_side, put(spots[0])), (t_side + .7, put(p)), (P - .02, put(p)), (P, put(spots[0]))])
+    sq = lambda a, b, up=0: f"transform:translate(183px,{368 - up}px) scale({a},{b}) translate(-183px,-368px)"  # noqa: E731
+    hop = lambda t0: [(t0, sq(1, 1)), (t0 + .13, sq(1.05, .94)), (t0 + .33, sq(.98, 1.03, 24)), (t0 + .55, sq(1.03, .97)), (t0 + .7, sq(1, 1))]  # noqa: E731
+    life = A.anim([(0, sq(1, 1)), (t_fade + .3, sq(1, 1)), (t_frog - .05, sq(1.05, .95)), (t_frog + .15, sq(.98, 1.02)), (t_frog + .3, sq(1, 1)), *hop(t_red), *hop(t_red + 3.1), (P, sq(1, 1))], "ease-in-out")
+    born = A.anim([(0, "opacity:0"), (t_fade, "opacity:0"), (t_frog - .1, "opacity:1"), (P, "opacity:1")], "linear")
     pop = A.anim([(0, "opacity:0;transform:scale(.2)"), (t_red, "opacity:0;transform:scale(.2)"), (t_red + .25, "opacity:1;transform:scale(1.25)"), (t_red + .4, "opacity:1;transform:scale(1)")])
-    hop = A.loop("0%,60%,100%{transform:translate(183px,368px) scale(1,1) translate(-183px,-368px)}66%{transform:translate(183px,368px) scale(1.03,.96) translate(-183px,-368px)}"
-                 "76%{transform:translate(183px,350px) scale(.985,1.02) translate(-183px,-368px)}88%{transform:translate(183px,368px) scale(1.02,.98) translate(-183px,-368px)}", 2.6, "cubic-bezier(.3,.7,.4,1)")
-    # the check: a light runs once round the frog
-    R = 208
-    turn = A.anim([(0, "opacity:0;transform:rotate(-90deg)"), (t_frog, "opacity:0;transform:rotate(-90deg)"), (t_frog + .15, "opacity:1;transform:rotate(-60deg)"), (t_red - .1, "opacity:1;transform:rotate(250deg)"),
-                   (t_red + .1, "opacity:0;transform:rotate(290deg)")], "linear")
-    track = A.anim([(0, "opacity:0"), (t_frog, "opacity:0"), (t_frog + .2, "opacity:1"), (t_red - .1, "opacity:1"), (t_red + .1, "opacity:0")], "linear")
-    scan = (f'<g class="mo" transform="translate(183 208)"><circle r="{R}" fill="none" stroke="{c["ring"]}" stroke-width="2.5" opacity="0" {track}/>'
-            f'<g opacity="0" {turn}><path d="M{R} 0A{R} {R} 0 0 0 {R * math.cos(1.1):.1f} {-R * math.sin(1.1):.1f}" fill="none" stroke="{BAR["brand"][0]}" stroke-width="7" stroke-linecap="round"/></g></g>')
-    puff = f'<circle r="60" fill="none" stroke="{c["ring"]}" stroke-width="3" opacity="0" ' + A.anim([(0, "opacity:0;transform:scale(.2)"), (shut - .1, "opacity:0;transform:scale(.2)"), (shut - .05, "opacity:1;transform:scale(.3)"), (shut + .5, "opacity:0;transform:scale(2.2)"), (P, "opacity:0;transform:scale(.2)")], "ease-out") + "/>"
-    for j in range(14):
-        ang = 2 * math.pi * j / 14 + .2
-        f0, f1 = (f"translate({q * math.cos(ang):.0f}px,{q * math.sin(ang):.0f}px)" for q in (24, 134 + 16 * (j % 3)))
-        puff += (f'<circle r="{3 + j % 3}" fill="{BITS[j % 6]}" opacity="0" '
-                 + A.anim([(0, f"opacity:0;transform:{f0}"), (shut - .08, f"opacity:0;transform:{f0}"), (shut - .03, f"opacity:1;transform:{f0}"), (shut + .5, f"opacity:0;transform:{f1} scale(.4)"), (P, f"opacity:0;transform:{f0}")], "ease-out") + "/>")
-    A.add(f'<g transform="translate({p[0]:.1f} {p[1]:.1f}) scale({p[2]:.3f})" {move}><g class="mo"><g transform="translate(183 215) scale(1.5)">{puff}</g></g><g {born}>{scan}<g class="mo"><g {cloud}>{pet.morph(shut + .1, t_frog - shut - .1)}</g></g>'
-          f'<g {hop}><g {calm}>{pet.calm()}</g>{pet.dot(c["desk"], pop)}</g></g>'
-          + "</g>")
-
-    # what the app says when a scan finds high risk: a bubble and a system notification
-    bx, by = bub
-    bw = A.width(L["attention"], 15, "s") + 28
-    tone = c["risk_mark"]
-    A.add(f'<g {A.show(t_say, t_side + .1, 6, .3)}><rect x="{bx}" y="{by}" width="{bw:.1f}" height="38" rx="16" fill="{c["bg"]}" stroke="{tone}" stroke-width="1.5"/>'
-          f'<path d="M{bx + bw - 40:.1f} {by + 37.2}l8 9l8-9" fill="{c["bg"]}" stroke="{tone}" stroke-width="1.5" stroke-linejoin="round"/>' + A.text(bx + 14, by + 24.5, L["attention"], 15, c["ink"], "s") + "</g>")
-    nx, ny, nw = note
-    highs = s["findings"]["high"]
-    A.add(f'<g {A.show(t_say + .3, t_side + .1, -8, .4)}><rect x="{nx}" y="{ny + 2}" width="{nw}" height="64" rx="14" fill="#000" fill-opacity=".06"/><rect x="{nx + .5}" y="{ny + .5}" width="{nw - 1}" height="63" rx="13.5" fill="{c["bg"]}" stroke="{c["hair"]}"/>'
-          f'<g transform="translate({nx + 7} {ny + 10}) scale(.105)">{pet.high(c["bg"])}</g>'
-          + A.text(nx + 56, ny + 27, f"Blast radius {s['score']} ({grade(s['score'])})", 14, c["ink"], "s") + A.text(nx + 56, ny + 47, f"{highs} high-risk findings. Click to see the fixes.", 11.8 if narrow else 13, c["body"]) + "</g>")
+    A.add(f'<g transform="translate({p[0]:.1f} {p[1]:.1f}) scale({p[2]:.3f})" {move}><g {life}><g {born}>{pet.calm()}</g>{pet.dot(c["desk"], pop)}</g></g>')
 
     # the click, and the panel it opens
     fx, fy, k = spots[1]
     tx, ty = fx + 200 * k, fy + 215 * k
-    ptr = A.anim([(0, "opacity:0;transform:translate(60px,60px)"), (click - 1.1, "opacity:0;transform:translate(60px,60px)"), (click - .9, "opacity:1;transform:translate(48px,48px)"), (click - .2, "opacity:1;transform:none"),
-                  (click - .08, "opacity:1;transform:scale(.84)"), (click + .1, "opacity:1;transform:none"), (click + (.2 if narrow else 1.2), "opacity:1;transform:none"), (click + (.4 if narrow else 1.5), "opacity:0;transform:none"), (P, "opacity:0;transform:translate(60px,60px)")])
+    ptr = A.anim([(0, "opacity:0;transform:translate(-90px,50px)"), (click - .8, "opacity:0;transform:translate(-90px,50px)"), (click - .65, "opacity:1;transform:translate(-72px,40px)"), (click - .2, "opacity:1;transform:none"),
+                  (click - .08, "opacity:1;transform:scale(.84)"), (click + .1, "opacity:1;transform:none"), (click + (.2 if narrow else 1.2), "opacity:1;transform:none"), (click + (.4 if narrow else 1.5), "opacity:0;transform:none"), (P, "opacity:0;transform:translate(-90px,50px)")])
     px, py, pw, ph, z = pan
     ox, oy = (tx - px) / z, (ty - py) / z  # it grows out of the click
     sc = lambda q: f"transform:translate({ox:.0f}px,{oy:.0f}px) scale({q}) translate({-ox:.0f}px,{-oy:.0f}px)"  # noqa: E731
@@ -1169,8 +1226,8 @@ def demo(d, theme: str, narrow: bool) -> str:
 
     # the caption bar carries on
     A.add(f'<path d="M.5 {stage}H{A.W - .5}" stroke="{c["hair"]}"/>')
-    T = [S, t_red + .2, click - .5, P]
-    for i, t in enumerate(("Now all of it fits in one frog.", "It sits on your desktop and watches.", "Click it: the score, and what to fix.")):
+    T = [S, t_ring, click - .3, P]
+    for i, t in enumerate(("All of it fits in one frog.", "It sits on your desktop and watches.", "Click it: the score, and what to fix.")):
         A.add(f"<g {A.show(T[i] + .1, T[i + 1], 5)}>" + A.text(14 if narrow else 26, stage + (28 if narrow else foot / 2 + 5), t, 13.5 if narrow else 15, c["ink"], "m") + "</g>")
     seg = 104 if narrow else 40
     A.progress(14 if narrow else A.W - 26 - 3 * seg - 12, stage + (44 if narrow else foot / 2 - 1), T, seg)

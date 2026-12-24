@@ -31,7 +31,7 @@ The example setup scores **72 / 100, high**: 9 of 12 kinds of access need no app
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/art/demo-narrow-dark.svg">
   <source media="(max-width: 600px)" srcset="docs/art/demo-narrow.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/art/demo-dark.svg">
-  <img src="docs/art/demo.svg" width="880" alt="agent-blast-radius runs in a terminal: the score, the access each agent has, and every risk with its fix. Then the text packs together, puffs into a small cloud and becomes a frog on the desktop. A red status dot with an exclamation mark appears on it. A click on the frog opens a panel: blast radius 72 out of 100, high, and what to fix">
+  <img src="docs/art/demo.svg" width="880" alt="agent-blast-radius runs in a terminal: the score, the access each agent has, and every risk with its fix. Then the text turns into coloured bars that gather and become a small frog. A circle is drawn round it and it sits in the corner of a desktop. A red status dot with an exclamation mark appears on it. A click on the frog opens a panel: blast radius 72 out of 100, high, and what to fix">
 </picture>
 </p>
 
