@@ -1,11 +1,6 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/art/mascot/silex-dark-still.webp">
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/art/mascot/silex-light-still.webp">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/art/mascot/silex-dark.webp">
-  <img src="docs/art/mascot/silex-light.webp" width="200" height="200" alt="The Silex mascot: a soft cloud rounds into a ball, becomes a green-bellied frog and drifts back into a cloud">
-</picture>
+<img src="docs/art/banner.webp" width="100%" alt="Open SI by SILEX: four soft, jelly-like characters, a drop, a cloud, a green-bellied frog and a star, along a rainbow ribbon in a blue sky at sunrise">
 
 # agent-blast-radius
 
