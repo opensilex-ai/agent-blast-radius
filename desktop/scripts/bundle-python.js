@@ -79,12 +79,17 @@ function prune(dir, platform) {
   for (const n of ["include", "share"]) fs.rmSync(path.join(dir, n), { recursive: true, force: true });
 }
 
+function pickInstall(names) {
+  return names.filter((n) => new RegExp(`^cpython-${PYTHON_VERSION.replace(".", "\\.")}\\.\\d+`).test(n));
+}
+
 function python(platform, arch) {
   const request = uvRequest(platform, arch);
   const cache = path.join(BUILD, "uv-python");
   fs.rmSync(cache, { recursive: true, force: true });
   execFileSync("uv", ["python", "install", "--install-dir", cache, "--no-bin", request], { stdio: "inherit" });
-  const installed = fs.readdirSync(cache).filter((n) => n.startsWith(`cpython-${PYTHON_VERSION}`) && !n.startsWith("."));
+  // uv also adds a cpython-3.13-<platform> link to the patch release; take the real directory.
+  const installed = pickInstall(fs.readdirSync(cache));
   if (installed.length !== 1) throw new Error(`expected one Python in ${cache}, found ${installed.join(", ") || "none"}`);
   const dst = targetDir(platform, arch);
   fs.rmSync(dst, { recursive: true, force: true });
@@ -108,4 +113,4 @@ function main(argv) {
 
 if (require.main === module) main(process.argv.slice(2));
 
-module.exports = { uvRequest, targetDir, interpreter, payload, BUILDER_OS, DEMO_EXAMPLES, PYTHON_VERSION };
+module.exports = { pickInstall, uvRequest, targetDir, interpreter, payload, BUILDER_OS, DEMO_EXAMPLES, PYTHON_VERSION };

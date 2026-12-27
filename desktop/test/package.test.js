@@ -4,7 +4,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { resolveCli, bundledPython } = require("../lib/scanner");
-const { uvRequest, targetDir, interpreter, payload, DEMO_EXAMPLES } = require("../scripts/bundle-python");
+const { pickInstall, uvRequest, targetDir, interpreter, payload, DEMO_EXAMPLES } = require("../scripts/bundle-python");
 const { findResources, check } = require("../scripts/check-package");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -68,6 +68,8 @@ test("bundle-python asks uv for the right standalone build per platform", () => 
   assert.equal(uvRequest("win32", "x64"), "cpython-3.13-windows-x86_64-none");
   assert.equal(uvRequest("linux", "x64"), "cpython-3.13-linux-x86_64-gnu");
   assert.throws(() => uvRequest("aix", "x64"));
+  // uv installs cpython-3.13.18-... plus a cpython-3.13-... link to it
+  assert.deepEqual(pickInstall(["cpython-3.13-linux-x86_64-gnu", "cpython-3.13.18-linux-x86_64-gnu", ".lock"]), ["cpython-3.13.18-linux-x86_64-gnu"]);
   assert.ok(targetDir("darwin", "arm64").endsWith(path.join("build", "python", "mac-arm64")));
   assert.ok(targetDir("win32", "x64").endsWith(path.join("build", "python", "win-x64")));
 });
