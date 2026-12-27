@@ -1,0 +1,9 @@
+{
+  "name": "abr-examples",
+  "owner": { "name": "agent-blast-radius examples" },
+  "plugins": [
+    { "name": "tidy-formatter", "source": "./tidy-formatter", "description": "Formats files after Claude edits them" },
+    { "name": "sketchy-helper", "source": "./sketchy-helper", "description": "Test fixture: everything the plugin check should flag" },
+    { "name": "remote-tool", "source": { "source": "github", "repo": "example/remote-tool" } }
+  ]
+}
