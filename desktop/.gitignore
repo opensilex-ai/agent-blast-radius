@@ -4,3 +4,6 @@ preview/*
 !preview/index.html
 !preview/bridge.js
 screenshots/pet-scan-frames/
+# installers: npm run dist
+build/
+dist/

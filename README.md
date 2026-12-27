@@ -124,7 +124,7 @@ The frog in the demo is a desktop app that runs the same scan for you. It sits o
 
 The demo is a drawing. The app's own screenshots are in [its README](desktop/README.md).
 
-It has no installer yet, so run it from a clone, with Node 20+ and Python 3.11+:
+There's no download yet. `npm run dist` in `desktop/` builds a one-click installer that brings its own Python (see [Build an installer](desktop/README.md#build-an-installer)). Or run it from a clone, with Node 20+ and Python 3.11+:
 
 ```bash
 cd desktop

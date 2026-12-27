@@ -27,6 +27,26 @@ npm start        # your machine: ~ plus the project folder you pick in the frog'
 
 `npm run preview` builds `preview/`: the same frog and panel pages, fed with real CLI output, on a fake desktop in the browser, with no Electron needed.
 
+## Build an installer
+
+`npm run dist` builds a one-click installer for the machine you run it on, in `dist/`: a `.dmg` on macOS, a `-setup.exe` on Windows (installs for you alone, no admin prompt, no wizard, then starts the frog), and an `.AppImage` on Linux. It needs Node 20+ and [uv](https://docs.astral.sh/uv/).
+
+The installed app needs nothing else on the machine: no Python, no clone, no `pip install`. `scripts/bundle-python.js` puts three things in the app's resources folder before electron-builder runs:
+
+- the scanner's own Python sources, the same files `pip install silex-blast-radius` gives you, so the app and the CLI always agree;
+- a standalone CPython 3.13 for that platform from [python-build-standalone](https://github.com/astral-sh/python-build-standalone), fetched with `uv python install`, which checks it against uv's built-in checksums (unused parts of the standard library are left out);
+- the two examples the Demo menu uses.
+
+`lib/scanner.js` finds them with the same relative paths it uses in a clone, so `ABR_CLI` and `ABR_PYTHON` still work as overrides. `npm run pack` builds the app folder without an installer and runs `scripts/check-package.js`, which scans the demo with only what the app ships (no `PATH`) and fails unless it gets the expected score. CI does this on macOS, Windows and Linux for every change to `desktop/` or `src/`. To get installers from CI, run the **desktop-package** workflow by hand; they are kept with the run for 7 days.
+
+### Unsigned for now
+
+The installers aren't signed with an Apple Developer ID or a Windows code-signing certificate yet, so the first open looks like this:
+
+- **macOS 15 and later:** "“Silex Blast Radius” Not Opened. Apple could not verify “Silex Blast Radius” is free of malware…", with Done and Move to Trash. Open System Settings > Privacy & Security, find "“Silex Blast Radius” was blocked", click **Open Anyway** and confirm. On macOS 14 and earlier, Control-click the app and choose **Open**. The app is signed ad hoc, which Apple silicon needs to run it at all.
+- **Windows:** "Windows protected your PC. Microsoft Defender SmartScreen prevented an unrecognized app from starting." Click **More info**, then **Run anyway**. The publisher shows as unknown.
+- **Linux:** no warning. Make the AppImage executable (`chmod +x`) and run it.
+
 ## How it works
 
 - **The CLI does the scanning.** The app runs `agent-blast-radius --format json` and reads its output. The Python core is unchanged and still has no dependencies. Set `ABR_CLI` (for example `silex-blast-radius`) to use an installed CLI instead of this repo's `src/`.
@@ -42,7 +62,7 @@ npm start        # your machine: ~ plus the project folder you pick in the frog'
 
 - In-app chat: "Ask about this" hands off to Claude in the browser, or to whatever you paste it into.
 - One project at a time (plus your home directory).
-- No packaging, auto-start at login or code signing.
+- No code signing, auto-start at login or auto-update. Installers are built (see above) but not published as a download yet.
 - The macOS menu bar icon is in colour, not a template image.
 - Clicks on the transparent corners of the frog's window still land on the frog, not on what is behind it.
 
