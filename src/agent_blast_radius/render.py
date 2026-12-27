@@ -149,7 +149,7 @@ def terminal(scan: Scan, color: bool = True) -> str:
             ungated = [e for e in es if not e.gated]
             st = _state(es)
             tag = c("31", "no approval") if st == "open" else c("33", "limited    ") if st == "limited" else c("90", "asks first ")
-            pick = ungated or es
+            pick = sorted(ungated or es, key=_factor, reverse=True)
             vias = list(dict.fromkeys(("built-in" if e.via == "builtin" else e.via) for e in pick))
             detail = pick[0].detail if len(pick) == 1 else f"{pick[0].detail} (+{len(pick) - 1} more)"
             lines.append(f"  {tag}  {CAPABILITIES[cap]:<40} {c('90', ', '.join(vias) + ' · ' + detail)}")

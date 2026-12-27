@@ -6,6 +6,7 @@ Nothing here runs a server, calls the network, or reads a secret's value into ou
 from __future__ import annotations
 
 import os
+import re
 import tomllib
 from pathlib import Path
 
@@ -40,6 +41,10 @@ class Scanner:
         self.auto_project_mcp: list[Source] = []
         self.lookalikes: list[tuple[str, str, str, Source]] = []  # (agent, package, looks like, source)
         self.sse: list[tuple[str, str, Source]] = []
+        self.mcp_guard = ""  # guard for MCP edges of the agent being read (auto mode's classifier)
+        self.auto_loosened: list[Source] = []  # autoMode.allow entries that override auto mode's blocks
+        self.auto_dropped: list[tuple[str, Source]] = []  # broad allow rules auto mode drops while it is on
+        self.claude_mode = ""
         self.scan = Scan(root=str(project))
         self.plaintext: list[tuple[str, Source]] = []  # (agent, source) of credentials stored in config
         self._seen: set[Path] = set()
@@ -88,9 +93,11 @@ class Scanner:
         if agent not in self.scan.agents:
             self.scan.agents.append(agent)
 
-    def edge(self, agent, via, cap, detail, gated, file, key, confidence="known"):
+    def edge(self, agent, via, cap, detail, gated, file, key, confidence="known", guard=None):
+        if guard is None:
+            guard = self.mcp_guard if via != "builtin" and not gated else ""
         # A detail can quote an approval rule, and people paste tokens into those.
-        self.scan.edges.append(Edge(agent, via, cap, redact(detail), gated, Source(file, key), confidence))
+        self.scan.edges.append(Edge(agent, via, cap, redact(detail), gated, Source(file, key), confidence, guard))
 
     # ---------- MCP servers (shared by all clients) ----------
     def mcp_servers(self, agent: str, servers: dict, file: str, keypath: str, gated_fn) -> None:
@@ -182,35 +189,72 @@ class Scanner:
         self.add_agent(agent)
 
         allow: list[tuple[str, Source]] = []
+        ask: list[str] = []
         deny: list[str] = []
-        mode, mode_src = "default", None
-        no_bypass = False
+        mode, mode_src = None, None
+        no_bypass = no_auto = False
+        sandbox_auto, sandbox_src, sandbox_domains = False, None, []
         extra_dirs: list[tuple[str, Source]] = []
+        user_file = (self.home / ".claude" / "settings.json").resolve()
         for p, s in settings:
             perms = s.get("permissions") or {}
             f = self.rel(p)
             from_project = self.project in p.parents and p.parent.parent == self.project and self.project != self.home
+            # Claude Code ignores "auto" and "bypassPermissions" in a project's .claude/settings(.local).json.
+            trusted_scope = p in self.managed or p.resolve() == user_file
             self.claude_hooks(agent, s, f, from_project)
             if s.get("enableAllProjectMcpServers") is True:
                 self.auto_project_mcp.append(Source(f, "enableAllProjectMcpServers"))
             if perms.get("disableBypassPermissionsMode") == "disable":
                 no_bypass = True
+            if "disable" in (perms.get("disableAutoMode"), s.get("disableAutoMode")):
+                no_auto = True
             for i, r in enumerate(perms.get("allow") or []):
                 allow.append((str(r), Source(f, f"permissions.allow[{i}]")))
+            ask += [str(r) for r in (perms.get("ask") or [])]
             deny += [str(r) for r in (perms.get("deny") or [])]
-            if perms.get("defaultMode"):
-                mode, mode_src = perms["defaultMode"], Source(f, "permissions.defaultMode")
+            dm = perms.get("defaultMode")
+            if dm:
+                if dm in ("auto", "bypassPermissions") and not trusted_scope:
+                    self.scan.warnings.append(f"claude-code: {f} sets defaultMode {dm}, which Claude Code ignores in project settings")
+                else:
+                    mode, mode_src = ("default" if dm == "manual" else dm), Source(f, "permissions.defaultMode")
+            if trusted_scope:
+                am = s.get("autoMode") or {}
+                for i, _ in enumerate((am.get("allow") or []) if isinstance(am, dict) else []):
+                    self.auto_loosened.append(Source(f, f"autoMode.allow[{i}]"))
+            sb = s.get("sandbox") or {}
+            if isinstance(sb, dict) and sb.get("enabled") and sb.get("autoAllowBashIfSandboxed"):
+                sandbox_auto, sandbox_src = True, Source(f, "sandbox.autoAllowBashIfSandboxed")
+                sandbox_domains = [str(d) for d in ((sb.get("network") or {}).get("allowedDomains") or [])]
             for i, d in enumerate(perms.get("additionalDirectories") or []):
                 extra_dirs.append((str(d), Source(f, f"permissions.additionalDirectories[{i}]")))
-        bypass = mode == "bypassPermissions" and not no_bypass
+        dflt = "(claude-code default)"
+        if mode is None:
+            # Auto is the built-in starting mode for interactive sessions since Claude Code v2.1.283.
+            if no_auto:
+                mode, mode_src = "default", Source(dflt, "disableAutoMode is set, so sessions start in Manual mode")
+            else:
+                mode, mode_src = "auto", Source(dflt, "auto is the starting mode since v2.1.283")
+        if mode == "auto" and no_auto:
+            mode = "default"
+        if mode == "bypassPermissions" and no_bypass:
+            mode = "default"
+        bypass = mode == "bypassPermissions"
+        auto = mode == "auto"
         accept_edits = mode == "acceptEdits"
+        self.claude_mode = mode
 
         def allowed(tool: str):
             """Return the allow rules that cover a built-in tool, e.g. Bash."""
             return [(r, s) for r, s in allow if r == tool or r.startswith(tool + "(")]
 
-        dflt = "(claude-code default)"
+        def asks(tool: str) -> bool:
+            """An ask rule for the whole tool prompts in every mode."""
+            return any(r in (tool, f"{tool}(*)") for r in ask)
+
         proj = "working directory"
+        CL = "classifier"
         # Read: no prompt inside the working directory.
         self.edge(agent, "builtin", "fs_read", f"read: {proj}" + ("" if not extra_dirs else " + " + ", ".join(d for d, _ in extra_dirs)),
                   False, dflt, "Read is allowed without asking inside the working directory")
@@ -222,6 +266,8 @@ class Scanner:
         w = allowed("Edit") + allowed("Write")
         if bypass or accept_edits:
             self.edge(agent, "builtin", "fs_write", f"write: {proj} (mode {mode})", False, mode_src.file, mode_src.key)
+        elif auto and not asks("Edit"):
+            self.edge(agent, "builtin", "fs_write", f"write: {proj} (auto mode, checked by its classifier)", False, mode_src.file, mode_src.key, guard=CL)
         elif w:
             for r, s in w:
                 self.edge(agent, "builtin", "fs_write", f"write: {r}", False, s.file, s.key)
@@ -229,19 +275,37 @@ class Scanner:
             self.edge(agent, "builtin", "fs_write", f"write: {proj}", True, dflt, "Edit/Write ask before each change")
         # Shell
         b = allowed("Bash")
-        broad_bash = [(r, s) for r, s in b if r in ("Bash", "Bash(*)", "Bash(:*)")]
+        broad = [(r, s) for r, s in b if _broad_bash(r)]
+        any_cmd = [(r, s) for r, s in broad if r in ("Bash", "Bash(*)", "Bash(:*)")]
+        if auto:
+            # Auto mode drops broad allow rules while it is on; they come back when you switch modes.
+            self.auto_dropped += broad
+            for r, s in broad:
+                self.edge(agent, "builtin", "shell", f"any command once you leave auto mode ({r} is dropped while auto mode is on)",
+                          False, s.file, s.key, guard="mode")
+            b = [(r, s) for r, s in b if (r, s) not in broad]
+            any_cmd = []
         if bypass:
             self.edge(agent, "builtin", "shell", "any command (approvals off)", False, mode_src.file, mode_src.key)
-        elif broad_bash:
-            for r, s in broad_bash:
+        elif any_cmd:
+            for r, s in any_cmd:
                 self.edge(agent, "builtin", "shell", "any command", False, s.file, s.key)
+        elif auto and not asks("Bash"):
+            self.edge(agent, "builtin", "shell", "commands its classifier approves (auto mode blocks curl | bash, force pushes, deploys and exfiltration)",
+                      False, mode_src.file, mode_src.key, guard=CL)
+        elif mode == "plan" and not asks("Bash"):
+            self.edge(agent, "builtin", "shell", "commands auto mode's classifier approves (plan mode)", False, mode_src.file, mode_src.key, guard=CL)
+        elif sandbox_auto and not asks("Bash"):
+            self.edge(agent, "builtin", "shell", "sandboxed commands run without asking", False, sandbox_src.file, sandbox_src.key, guard="sandbox")
         else:
             self.edge(agent, "builtin", "shell", "asks before each command", True, dflt, "Bash asks before running")
+        if not (bypass or any_cmd):
             for r, s in b:
-                self.edge(agent, "builtin", "shell", f"pre-approved: {r}", False, s.file, s.key)
-        shell_open = bypass or bool(broad_bash)
+                if (r, s) not in any_cmd:
+                    self.edge(agent, "builtin", "shell", f"pre-approved: {r}", False, s.file, s.key)
+        shell_open = bypass or bool(any_cmd)
         if shell_open:
-            src = mode_src if bypass else broad_bash[0][1]
+            src = mode_src if bypass else any_cmd[0][1]
             self.edge(agent, "builtin", "fs_write", "anything the user can write (via shell)", False, src.file, src.key)
             self.edge(agent, "builtin", "network", "curl/wget via shell", False, src.file, src.key)
             self.open_shell(agent, src)
@@ -254,10 +318,20 @@ class Scanner:
                     self.edge(agent, "builtin", "cloud", f"pre-approved: {r}", False, s.file, s.key)
                 if "gh " in low or "git push" in low:
                     self.edge(agent, "builtin", "code_host", f"pre-approved: {r}", False, s.file, s.key)
+            if auto and not asks("Bash"):
+                self.edge(agent, "builtin", "code_host", "push to this repository's branches and open pull requests (auto mode)",
+                          False, mode_src.file, mode_src.key, guard=CL)
+                self.edge(agent, "builtin", "network", "read-only web requests; sending data out is checked by auto mode's classifier",
+                          False, mode_src.file, mode_src.key, guard=CL)
+            if sandbox_auto and not (auto or bypass) and sandbox_domains:
+                self.edge(agent, "builtin", "network", "sandboxed commands may reach: " + ", ".join(sandbox_domains[:5]),
+                          False, sandbox_src.file, sandbox_src.key, guard="sandbox")
         # Web
         wf = allowed("WebFetch")
         if bypass:
             self.edge(agent, "builtin", "network", "WebFetch any URL (approvals off)", False, mode_src.file, mode_src.key)
+        elif auto and not asks("WebFetch"):
+            self.edge(agent, "builtin", "network", "WebFetch, checked by auto mode's classifier", False, mode_src.file, mode_src.key, guard=CL)
         elif wf:
             for r, s in wf:
                 self.edge(agent, "builtin", "network", f"WebFetch: {r}", False, s.file, s.key)
@@ -273,9 +347,13 @@ class Scanner:
 
         # MCP servers
         def mcp_gated(name: str) -> bool:
-            if bypass:
-                return False
+            if any(r == f"mcp__{name}" for r in ask):
+                return True
+            if bypass or auto:
+                return False  # auto mode runs MCP tools too, with its classifier checking each call
             return not any(r == f"mcp__{name}" or r.startswith(f"mcp__{name}__") for r, _ in allow)
+
+        self.mcp_guard = CL if auto else ""
 
         if cj:
             self.mcp_servers(agent, cj.get("mcpServers") or {}, pretty(cj_path, self.home), "mcpServers", mcp_gated)
@@ -290,6 +368,10 @@ class Scanner:
                     self.mcp_servers(agent, v.get("mcpServers") or {}, pretty(cj_path, self.home), f'projects["{k}"].mcpServers', mcp_gated)
         if mcpjson:
             self.mcp_servers(agent, mcpjson.get("mcpServers") or {}, self.rel(mcpjson_path), "mcpServers", mcp_gated)
+        self.mcp_guard = ""
+        if mode == "dontAsk":
+            # dontAsk denies anything that would prompt, so gated grants are not reachable at all.
+            self.scan.edges = [e for e in self.scan.edges if not (e.agent == agent and e.gated)]
 
     def claude_hooks(self, agent: str, settings: dict, file: str, from_project: bool) -> None:
         """Hooks run shell commands on agent events, with no approval."""
@@ -460,6 +542,15 @@ class Scanner:
 
 def scan(home: Path, project: Path, managed: list[Path] | None = None) -> Scan:
     return Scanner(home.expanduser(), project, managed).run()
+
+
+_BROAD_IN_AUTO = re.compile(
+    r"^Bash(\((\*|:\*|(python3?|node|bash|sh|zsh|timeout|env|xargs|npx|uvx|bunx)( \*|:\*|\*)|(npm|pnpm|yarn|bun) run( \*|:\*))\))?$")
+
+
+def _broad_bash(rule: str) -> bool:
+    """Allow rules that grant arbitrary code execution; Claude Code drops these while auto mode is on."""
+    return bool(_BROAD_IN_AUTO.match(rule.strip()))
 
 
 def _is_sse_url(url: str) -> bool:

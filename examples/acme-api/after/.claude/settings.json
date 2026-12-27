@@ -1,6 +1,13 @@
 {
   "permissions": {
-    "allow": ["Bash(npm run test:*)", "Bash(git push:*)"],
-    "deny": ["Read(./secrets/**)", "Read(./.env)"]
+    "defaultMode": "default",
+    "allow": [
+      "Bash(npm run test:*)",
+      "Bash(git push:*)"
+    ],
+    "deny": [
+      "Read(./secrets/**)",
+      "Read(./.env)"
+    ]
   }
 }

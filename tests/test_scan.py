@@ -203,8 +203,8 @@ def test_sse_transport(tmp_path):
 
 def test_command_allowed_tools(tmp_path):
     s = cloned(tmp_path)
-    shell = [e for e in s.edges if e.capability == "shell" and not e.gated]
-    assert shell and shell[0].source.file == "./.claude/commands/release.md"
+    shell = [e for e in s.edges if e.capability == "shell" and not e.gated and e.source.file == "./.claude/commands/release.md"]
+    assert shell and shell[0].detail == "any command while /release runs"
 
 
 def test_allowed_tools_yaml_list(tmp_path):
@@ -343,3 +343,95 @@ def test_sarif_has_physical_location_when_project_config_exists(tmp_path):
     d = json.loads(report.sarif(demo()))
     for r in d["runs"][0]["results"]:
         assert any("physicalLocation" in loc for loc in r["locations"]), r["ruleId"]
+
+
+# ---------- Claude Code auto mode (the starting mode since v2.1.283) ----------
+def _cc(tmp_path, home_settings=None, project_settings=None, managed=None):
+    home, proj = tmp_path / "home", tmp_path / "proj"
+    proj.mkdir(parents=True, exist_ok=True)
+    (home / ".claude").mkdir(parents=True, exist_ok=True)
+    if home_settings is not None:
+        _write(home / ".claude" / "settings.json", json.dumps(home_settings))
+    if project_settings is not None:
+        _write(proj / ".claude" / "settings.json", json.dumps(project_settings))
+    m = None
+    if managed is not None:
+        _write(tmp_path / "managed.json", json.dumps(managed))
+        m = [tmp_path / "managed.json"]
+    return scan(home, proj, managed=m)
+
+
+def _shell(s):
+    return [e for e in s.edges if e.capability == "shell"]
+
+
+def test_no_default_mode_means_auto(tmp_path):
+    s = _cc(tmp_path, home_settings={})
+    sh = _shell(s)
+    assert sh and all(not e.gated and e.guard == "classifier" for e in sh)
+    assert sh[0].source.key.startswith("auto is the starting mode")
+
+
+def test_explicit_default_mode_still_asks(tmp_path):
+    s = _cc(tmp_path, home_settings={"permissions": {"defaultMode": "default"}})
+    assert all(e.gated for e in _shell(s))
+
+
+def test_project_cannot_turn_on_bypass(tmp_path):
+    s = _cc(tmp_path, home_settings={"permissions": {"defaultMode": "default"}},
+            project_settings={"permissions": {"defaultMode": "bypassPermissions"}})
+    assert not any(f.id == "ABR002" for f in s.findings)
+    assert all(e.gated for e in _shell(s))
+    assert any("ignores in project settings" in w for w in s.warnings)
+
+
+def test_user_bypass_still_counts(tmp_path):
+    s = _cc(tmp_path, home_settings={"permissions": {"defaultMode": "bypassPermissions"}})
+    assert any(f.id == "ABR002" and f.severity == "high" for f in s.findings)
+
+
+def test_managed_disable_auto_mode(tmp_path):
+    s = _cc(tmp_path, home_settings={}, managed={"permissions": {"disableAutoMode": "disable"}})
+    assert all(e.gated for e in _shell(s))
+
+
+def test_auto_mode_drops_broad_allow_rules(tmp_path):
+    s = _cc(tmp_path, home_settings={"permissions": {"allow": ["Bash(*)", "Bash(npm run test:*)"]}})
+    f = [f for f in s.findings if f.id == "ABR002"]
+    assert f and f[0].severity == "medium" and "leave auto mode" in f[0].title
+    assert not any(e.detail == "any command" for e in s.edges)  # not treated as an open shell while auto is on
+    assert any(e.detail == "pre-approved: Bash(npm run test:*)" for e in s.edges)  # narrow rules stay
+
+
+def test_auto_mode_trifecta_is_medium_not_high(tmp_path):
+    s = scan(EXAMPLES / "claude-code-auto", EXAMPLES / "claude-code-auto")
+    f = [f for f in s.findings if f.id == "ABR001"]
+    assert f and f[0].severity == "medium" and "classifier" in f[0].why
+
+
+def test_ask_rule_keeps_prompting_in_auto(tmp_path):
+    s = _cc(tmp_path, home_settings={"permissions": {"ask": ["Bash"]}})
+    assert all(e.gated for e in _shell(s))
+
+
+def test_dont_ask_mode_drops_what_would_prompt(tmp_path):
+    s = _cc(tmp_path, home_settings={"permissions": {"defaultMode": "dontAsk", "allow": ["Bash(npm test)"]}})
+    assert not any(e.gated for e in s.edges)
+    assert [e.detail for e in _shell(s)] == ["pre-approved: Bash(npm test)"]
+
+
+def test_auto_mode_allow_overrides_are_a_finding(tmp_path):
+    s = _cc(tmp_path, home_settings={"autoMode": {"allow": ["Deploying to staging is fine"]}})
+    assert any(f.id == "ABR014" for f in s.findings)
+    # the same key in project settings is not read by Claude Code
+    s2 = _cc(tmp_path / "b", home_settings={}, project_settings={"autoMode": {"allow": ["anything"]}})
+    assert not any(f.id == "ABR014" for f in s2.findings)
+
+
+def test_sandbox_auto_allow(tmp_path):
+    s = _cc(tmp_path, home_settings={"permissions": {"defaultMode": "default"},
+                                     "sandbox": {"enabled": True, "autoAllowBashIfSandboxed": True,
+                                                 "network": {"allowedDomains": ["github.com"]}}})
+    sh = [e for e in _shell(s) if not e.gated]
+    assert sh and sh[0].guard == "sandbox"
+    assert any(e.capability == "network" and e.guard == "sandbox" and "github.com" in e.detail for e in s.edges)

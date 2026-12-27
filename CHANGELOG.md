@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Claude Code auto mode, checked against the current docs: with no `defaultMode`, sessions start in auto mode (since v2.1.283), so edits, shell, pushes, web requests and MCP calls run without asking and only the classifier checks them. These grants are shown as *limited*. `disableAutoMode` brings back Manual mode.
+- `auto` and `bypassPermissions` in a project's `.claude/settings.json` or `.claude/settings.local.json` are ignored, as Claude Code ignores them.
+- Broad allow rules like `Bash(*)` are dropped while auto mode is on: reported as ABR002 medium instead of an open shell.
+- `ask` rules, `dontAsk` mode, plan mode and sandbox auto-allow are read.
+- ABR014: `autoMode.allow` overrides auto mode's built-in blocks.
+- New example `examples/claude-code-auto`.
+
 ## 0.2.0
 
 **Renamed on PyPI to `silex-blast-radius`.** The name `agent-blast-radius` on PyPI belongs to an unrelated project. Install with `uvx silex-blast-radius`; the `agent-blast-radius` and `abr` commands still work once installed.
