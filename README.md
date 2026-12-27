@@ -151,6 +151,8 @@ npm start        # your machine
 
 Missing yours? [Open an issue](../../issues/new?template=new-agent.yml) with the config file's path and format.
 
+**Claude Code's auto mode.** Since Claude Code v2.1.283, sessions start in auto mode unless a settings file says otherwise. In auto mode, edits, shell commands, pushes to the current repository, web requests and MCP calls run without asking, and a classifier model checks each one instead. agent-blast-radius shows those grants as *limited*, not as asking first, follows the rules Claude Code uses (project settings can't turn on `auto` or `bypassPermissions`; broad rules like `Bash(*)` are dropped while auto mode is on), and reads `ask` rules, `dontAsk`, plan mode and sandbox auto-allow. If you run an older Claude Code, set `"defaultMode": "default"` to match what it does. See [`examples/claude-code-auto`](examples/claude-code-auto) and [SPEC.md](SPEC.md#claude-code-permission-modes).
+
 It also checks whether common credential files exist (`.env`, `~/.ssh`, `~/.aws/credentials`, `~/.kube/config` and a few more). It never opens them. Values inside agent configs are only checked for whether they look like a credential, and never written to any output.
 
 ## GitHub Actions and CI
@@ -217,12 +219,13 @@ Both snippets pin the `v0.2.0` release.
 | [ABR011](docs/findings.md#abr011) | medium | `enableAllProjectMcpServers`: any cloned repo's `.mcp.json` servers start without asking |
 | [ABR012](docs/findings.md#abr012) | high | An MCP package name looks like a well-known one (`mcp-server-fecth`) |
 | [ABR013](docs/findings.md#abr013) | low | An MCP server uses the deprecated SSE transport |
+| [ABR014](docs/findings.md#abr014) | medium | `autoMode.allow` overrides Claude Code auto mode's built-in blocks |
 
 Each finding comes with the smallest config change that removes it. See [docs/findings.md](docs/findings.md).
 
 ## How the score works
 
-Each of 12 kinds of access has a weight (shell and payments highest, reading project files lowest). Unattended access counts in full, pre-approved access with a narrow scope counts half, and access that asks first counts a fifth. The sum is scaled to 0–100. In the pictures, coral never asks, amber is pre-approved for a narrow scope only, and mint asks first. The weights are in [`model.py`](src/agent_blast_radius/model.py) and the reasoning is in [SPEC.md](SPEC.md).
+Each of 12 kinds of access has a weight (shell and payments highest, reading project files lowest). Unattended access counts in full; pre-approved access with a narrow scope, or access that something still checks (Claude Code's auto mode classifier, a sandbox), counts half; access that asks first counts a fifth. The sum is scaled to 0–100. In the pictures, coral never asks, amber is pre-approved for a narrow scope only, and mint asks first. The weights are in [`model.py`](src/agent_blast_radius/model.py) and the reasoning is in [SPEC.md](SPEC.md).
 
 ## Options
 

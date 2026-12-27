@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from .model import Finding
+from .model import NARROW, Finding
 
 if TYPE_CHECKING:
     from .scan import Scanner
@@ -18,7 +18,7 @@ def _pick(edges, order, exclude=()):
             cands = [e for e in cands if e.detail.startswith("any command")]
         if cap == "code_host":
             cands = [e for e in cands if e.via != "builtin"] if order is INPUT_ORDER else cands
-        cands.sort(key=lambda e: e.via == "builtin")
+        cands.sort(key=lambda e: (bool(e.guard), e.via == "builtin"))
         if cands:
             return cands[0]
     return None
@@ -51,6 +51,7 @@ FIXES = {
     ("ABR010", None): "Read the hook's command. Move hooks you didn't write out of project settings, and avoid sending hook input (which includes tool arguments) to the network.",
     ("ABR011", None): "Remove \"enableAllProjectMcpServers\": true and approve project servers one by one with enabledMcpjsonServers.",
     ("ABR012", None): "Check the package name against the server's official docs. If it is a typo, fix it; if not, find out who publishes it before running it again.",
+    ("ABR014", None): "Remove autoMode.allow entries you don't need; keep trusted repos and services in autoMode.environment instead.",
     ("ABR013", None): "Switch to the server's streamable HTTP endpoint; SSE is deprecated in the MCP spec.",
 }
 
@@ -91,11 +92,15 @@ def analyze(sc: "Scanner") -> None:
         b = _pick(open_, PRIVATE_ORDER, (a,))
         c = _pick(open_, EXFIL_ORDER, (a, b))
         if a and b and c:
+            checked = c.guard == "classifier"
             out.append(Finding(
-                "ABR001", "high", agent,
-                "Prompt injection can turn into data theft without a human in the loop",
+                "ABR001", "medium" if checked else "high", agent,
+                "Prompt injection can turn into data theft without a human in the loop"
+                + (" (auto mode's classifier is the only check)" if checked else ""),
                 f"Untrusted text can arrive via {a.via} ({a.capability}), private data is reachable via {b.via} "
-                f"({b.capability}), and data can leave via {c.via} ({c.capability}). None of these asks for approval.",
+                f"({b.capability}), and data can leave via {c.via} ({c.capability}). None of these asks for approval."
+                + (" Auto mode's classifier is meant to block sending sensitive data out, but it is a model judging each"
+                   " action, not a rule, so a convincing injection can still get through." if checked else ""),
                 _dedup([a.source, b.source, c.source]),
             ))
 
@@ -109,6 +114,11 @@ def analyze(sc: "Scanner") -> None:
             out.append(Finding("ABR002", "high", agent, "The agent can run any shell command without asking",
                                "A shell is the widest grant there is: files, credentials, network and cloud CLIs all follow from it.",
                                [bypass[0].source]))
+        elif agent == "claude-code" and sc.auto_dropped:
+            out.append(Finding("ABR002", "medium", agent, "Approvals are off for the shell as soon as you leave auto mode",
+                               "Auto mode drops broad allow rules such as Bash(*) while it is on and restores them when you switch to "
+                               "another mode, so one Shift+Tab gives the agent any command without asking.",
+                               _dedup([s_ for _, s_ in sc.auto_dropped])))
 
         # ABR004: money movement.
         pay = [e for e in edges if e.capability == "payments"]
@@ -119,7 +129,7 @@ def analyze(sc: "Scanner") -> None:
                                [e.source for e in pay]))
 
         # ABR005: shell + cloud credentials.
-        shell_open = [e for e in open_ if e.capability == "shell"]
+        shell_open = [e for e in open_ if e.capability == "shell" and not e.guard and not e.detail.startswith(NARROW)]
         cloud = [e for e in edges if e.capability == "cloud"]
         if shell_open and cloud:
             out.append(Finding("ABR005", "medium", agent, "Cloud access is reachable from an unattended shell",
@@ -131,6 +141,12 @@ def analyze(sc: "Scanner") -> None:
         if sec:
             out.append(Finding("ABR009", "medium", agent, f"{len(sec)} credential source(s) readable without approval",
                                "; ".join(sorted({e.detail for e in sec}))[:300], _dedup([e.source for e in sec])[:5]))
+
+    # ABR014: auto mode's built-in blocks overridden.
+    if sc.auto_loosened:
+        out.append(Finding("ABR014", "medium", "claude-code", "Auto mode's built-in blocks are overridden",
+                           "autoMode.allow tells the classifier to let through actions it blocks by default, such as sending data to "
+                           "outside endpoints or deploying. Check each entry.", sc.auto_loosened[:5]))
 
     # ABR003: credentials written into config files.
     for agent, src in sc.plaintext:

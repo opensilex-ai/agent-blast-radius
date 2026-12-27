@@ -31,9 +31,11 @@ NARROW = ("pre-approved", "WebFetch: WebFetch(domain", "commands inside the sand
 
 
 def _factor(e: "Edge") -> float:
-    """Gated access counts 20%, unattended but narrow access 50%, unattended full access 100%."""
+    """Gated access counts 20%; unattended but narrow or still checked (classifier, sandbox) 50%; unattended full access 100%."""
     if e.gated:
         return 0.2
+    if getattr(e, "guard", ""):
+        return 0.5
     return 0.5 if e.detail.startswith(NARROW) else 1.0
 
 
@@ -69,6 +71,7 @@ class Edge:
     gated: bool  # True if a human must approve each use
     source: Source
     confidence: str = "known"  # "known" (catalog/config) or "inferred" (name/env heuristics)
+    guard: str = ""  # what still checks an unattended grant: "classifier" (Claude Code auto mode), "sandbox", "mode"
 
 
 @dataclass

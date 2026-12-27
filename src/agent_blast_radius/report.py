@@ -22,6 +22,7 @@ RULES = {
     "ABR011": ("AutoEnabledProjectMcp", "MCP servers from any project's .mcp.json start without asking", "medium"),
     "ABR012": ("LookalikePackage", "An MCP package name looks like a well-known one", "high"),
     "ABR013": ("DeprecatedSse", "An MCP server uses the deprecated SSE transport", "low"),
+    "ABR014": ("AutoModeLoosened", "Auto mode's built-in blocks are overridden by autoMode.allow", "medium"),
 }
 LEVEL = {"high": "error", "medium": "warning", "low": "note"}
 SEC_SEVERITY = {"high": "8.0", "medium": "5.0", "low": "2.0"}

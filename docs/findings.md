@@ -4,6 +4,8 @@ Every finding lists the config entries behind it (`file :: key`) and the smalles
 
 ## ABR001
 
+*In Claude Code's auto mode, where a classifier model checks each action instead of asking you, this finding is medium: the classifier is meant to stop data from leaving, but it is a judgement, not a rule.*
+
 **Prompt injection can turn into data theft without a human in the loop.** *High.*
 
 For one agent, three things are reachable without approval: a source of text written by someone else (Slack, email, issues, web pages, docs), private data (credential files, databases, local files), and a way to send data out (network, messages, pushes). This is the combination Simon Willison calls the [lethal trifecta](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/).
@@ -95,6 +97,14 @@ Claude Code hooks (`PreToolUse`, `PostToolUse`, `SessionStart`, ...) run shell c
 A launcher (`npx`, `uvx`, `bunx`, `pipx run`, ...) fetches a package one or two characters away from a well-known MCP server, or the same name under a look-alike npm scope. That is a common typosquatting trick. The list of well-known names is in [`catalog.py`](../src/agent_blast_radius/catalog.py) (`KNOWN_PACKAGES`).
 
 **Fix:** check the name against the server's official docs before running it again.
+
+## ABR014
+
+**Auto mode's built-in blocks are overridden.** *Medium.*
+
+`autoMode.allow` in user or managed settings tells Claude Code's auto mode classifier to let through actions it blocks by default, such as sending data to outside endpoints, production deploys or force pushes.
+
+**Fix:** remove entries you don't need. Put trusted repositories, buckets and services in `autoMode.environment` instead, which tells the classifier what is yours without turning off a block.
 
 ## ABR013
 
