@@ -1,6 +1,6 @@
 {
   "name": "agent-blast-radius-desktop",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "description": "A frog in your menu bar that watches what your AI agents can reach.",
   "main": "main.js",
@@ -10,9 +10,15 @@
     "demo": "electron . --demo",
     "test": "node --test test/*.test.js",
     "screenshots": "electron . --demo --shots screenshots",
-    "preview": "node scripts/build-preview.js"
+    "preview": "node scripts/build-preview.js",
+    "bundle": "node scripts/bundle-python.js",
+    "pack": "node scripts/bundle-python.js && electron-builder --dir --publish never && node scripts/check-package.js",
+    "dist": "node scripts/bundle-python.js && electron-builder --publish never"
   },
   "devDependencies": {
-    "electron": "^45.8.2"
-  }
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "author": "opensilex-ai",
+  "homepage": "https://github.com/opensilex-ai/agent-blast-radius/tree/main/desktop"
 }

@@ -1,0 +1,58 @@
+# Installers for the desktop frog. Run `npm run dist` (see README.md, "Build an installer").
+# scripts/bundle-python.js must run first: it fills build/ with the scanner's sources, the demo
+# examples and a standalone Python for the target platform, which go into the app's resources.
+appId: ai.opensilex.blastradius
+productName: Silex Blast Radius
+copyright: Copyright © 2026 opensilex-ai
+directories:
+  output: dist
+  buildResources: build-resources
+files:
+  - main.js
+  - preload.js
+  - package.json
+  - lib/**
+  - ui/**
+  - assets/mascot/*.png
+  - assets/mascot/*.webp
+extraResources:
+  # lib/scanner.js looks for ../../src from inside app.asar/lib, which is resources/src.
+  - from: build/payload/src
+    to: src
+  # lib/demo.js looks for ../../examples the same way.
+  - from: build/payload/examples
+    to: examples
+  - from: build/python/${os}-${arch}
+    to: python
+asar: true
+publish: null
+
+mac:
+  target: dmg
+  category: public.app-category.developer-tools
+  icon: build-resources/icon.png
+  # No Developer ID certificate yet: sign ad hoc, so the app runs on Apple silicon at all.
+  # macOS still warns on first open; see README.md.
+  identity: "-"
+  hardenedRuntime: false
+  gatekeeperAssess: false
+dmg:
+  artifactName: Silex-Blast-Radius-${version}-mac-${arch}.${ext}
+
+win:
+  target: nsis
+  icon: build-resources/icon.png
+nsis:
+  # One click: installs for the current user, no admin prompt, no wizard pages, then starts the app.
+  oneClick: true
+  perMachine: false
+  runAfterFinish: true
+  artifactName: Silex-Blast-Radius-${version}-windows-${arch}-setup.${ext}
+
+linux:
+  target: AppImage
+  executableName: silex-blast-radius
+  icon: build-resources/icon.png
+  category: Development
+appImage:
+  artifactName: Silex-Blast-Radius-${version}-linux-${arch}.${ext}

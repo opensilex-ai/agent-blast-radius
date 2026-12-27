@@ -56,18 +56,44 @@ function parseAbrCli(raw) {
   return { cmd: parts[0], args: parts.slice(1) };
 }
 
+// The Python that ships inside the installed app (see scripts/bundle-python.js).
+function bundledPython(resourcesPath, platform = process.platform, exists = fs.existsSync) {
+  if (!resourcesPath) return null;
+  const p = platform === "win32"
+    ? path.join(resourcesPath, "python", "python.exe")
+    : path.join(resourcesPath, "python", "bin", "python3");
+  return exists(p) ? p : null;
+}
+
 // Which command runs the CLI, in order of preference:
 //   1. ABR_CLI, e.g. "silex-blast-radius" or "uvx --from <repo> silex-blast-radius"
-//   2. this repository's own src/ (when the app runs from a clone)
+//   2. the scanner's own sources next to the app: this repository's src/ when the app runs from
+//      a clone, or resources/src in an installed app. An installed app runs them with the Python
+//      it ships, so it needs nothing else on the machine.
 //   3. agent-blast-radius on PATH
-function resolveCli() {
-  if (process.env.ABR_CLI) {
-    const parsed = parseAbrCli(process.env.ABR_CLI);
+function resolveCli({
+  env = process.env,
+  platform = process.platform,
+  resourcesPath = process.resourcesPath,
+  exists = fs.existsSync,
+  src = REPO_SRC,
+} = {}) {
+  if (env.ABR_CLI) {
+    const parsed = parseAbrCli(env.ABR_CLI);
     if (parsed) return { ...parsed, env: {} };
   }
-  const python = process.env.ABR_PYTHON || (process.platform === "win32" ? "python" : "python3");
-  if (fs.existsSync(path.join(REPO_SRC, "agent_blast_radius", "__main__.py"))) {
-    return { cmd: python, args: ["-m", "agent_blast_radius"], env: { PYTHONPATH: REPO_SRC } };
+  if (exists(path.join(src, "agent_blast_radius", "__main__.py"))) {
+    const bundled = env.ABR_PYTHON ? null : bundledPython(resourcesPath, platform, exists);
+    if (bundled) {
+      // -s: ignore the user's site-packages. No .pyc files: the app bundle may be read-only or signed.
+      return {
+        cmd: bundled,
+        args: ["-s", "-m", "agent_blast_radius"],
+        env: { PYTHONPATH: src, PYTHONDONTWRITEBYTECODE: "1", PYTHONHOME: "", PYTHONSAFEPATH: "1" },
+      };
+    }
+    const python = env.ABR_PYTHON || (platform === "win32" ? "python" : "python3");
+    return { cmd: python, args: ["-m", "agent_blast_radius"], env: { PYTHONPATH: src } };
   }
   return { cmd: "agent-blast-radius", args: [], env: {} };
 }
@@ -111,4 +137,4 @@ async function writeHtmlReport(opts, dir) {
   return file;
 }
 
-module.exports = { scanJson, writeHtmlReport, resolveCli, parseAbrCli };
+module.exports = { scanJson, writeHtmlReport, resolveCli, parseAbrCli, bundledPython, REPO_SRC };
