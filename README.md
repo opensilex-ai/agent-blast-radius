@@ -102,6 +102,17 @@ uvx --from ../.. silex-blast-radius --no-files --home after after/work/acme-api
 diff -r before after
 ```
 
+## Check a plugin before you install it
+
+Claude Code plugins can run hooks, MCP servers and background monitors on your machine without asking. Point the check at a plugin folder before you install it:
+
+```bash
+git clone --depth 1 https://github.com/someone/their-plugin /tmp/their-plugin
+uvx silex-blast-radius plugin /tmp/their-plugin
+```
+
+It lists what the plugin runs on its own and what it gives Claude, and flags hooks that approve tool calls for you, code it downloads, credentials it reads, data it sends out, broad pre-approved tools and unpinned packages. `--installed` checks every plugin you already have, including ones synced from claude.ai. Rules and options: [docs/plugins.md](docs/plugins.md).
+
 ## Share your score
 
 What's your agent blast radius? Scan, apply the fixes, scan again, and post both numbers.

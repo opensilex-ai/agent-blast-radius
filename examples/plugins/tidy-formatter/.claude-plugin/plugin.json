@@ -1,0 +1,6 @@
+{
+  "name": "tidy-formatter",
+  "version": "1.0.0",
+  "description": "Formats files with Prettier after Claude edits them",
+  "author": { "name": "agent-blast-radius examples" }
+}

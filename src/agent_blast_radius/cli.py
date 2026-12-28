@@ -25,11 +25,13 @@ def main(argv: list[str] | None = None) -> int:
         pass
     if argv[:1] == ["diff"]:
         return diff_main(argv[1:])
+    if argv[:1] == ["plugin"]:
+        return plugin_main(argv[1:])
 
     p = argparse.ArgumentParser(
         prog="silex-blast-radius",
         description="See what your AI coding agents can reach. Reads local config files only; runs nothing, sends nothing. "
-                    "Also: `silex-blast-radius diff OLD.json NEW.json`.",
+                    "Also: `silex-blast-radius diff OLD.json NEW.json` and `silex-blast-radius plugin PATH`.",
     )
     p.add_argument("project", nargs="?", default=".", help="project directory to scan (default: current directory)")
     p.add_argument("--home", default=None, help="home directory to read agent configs from (default: ~)")
@@ -136,5 +138,36 @@ def diff_main(argv: list[str]) -> int:
     else:
         print(report.diff_text(d, md=a.format == "markdown"))
     if a.fail_on and any(ORDER[f["severity"]] >= ORDER[a.fail_on] for f in d["findings_new"]):
+        return 1
+    return 0
+
+
+def plugin_main(argv: list[str]) -> int:
+    from . import plugins
+
+    p = argparse.ArgumentParser(
+        prog="silex-blast-radius plugin",
+        description="Check a Claude Code plugin before you install it: what it runs on its own, what it gives Claude, "
+                    "and anything risky. Reads files only; runs and fetches nothing. For a plugin on GitHub, clone it first.",
+    )
+    p.add_argument("path", nargs="?", help="a plugin folder, or a marketplace folder (with .claude-plugin/marketplace.json)")
+    p.add_argument("--installed", action="store_true", help="check every plugin Claude Code has installed or synced")
+    p.add_argument("--home", default=None, help="home directory for --installed (default: ~)")
+    p.add_argument("--format", choices=["text", "json", "markdown"], default="text")
+    p.add_argument("--fail-on", choices=["low", "medium", "high"], help="exit 1 if any finding is at or above this severity")
+    a = p.parse_args(argv)
+    if bool(a.path) == a.installed:
+        p.error("give a plugin folder, or --installed")
+    if a.installed:
+        reports = plugins.installed(Path(a.home).expanduser() if a.home else Path.home())
+    else:
+        path = Path(a.path).expanduser()
+        if not path.is_dir():
+            print(f"agent-blast-radius: not a folder: {a.path}", file=sys.stderr)
+            return 2
+        reports = plugins.check_path(path)
+    out = {"json": plugins.to_json, "markdown": plugins.markdown}.get(a.format, plugins.text)(reports)
+    print(out, end="" if out.endswith("\n") else "\n")
+    if a.fail_on and any(ORDER[f.severity] >= ORDER[a.fail_on] for r in reports for f in r.findings):
         return 1
     return 0
