@@ -6,6 +6,7 @@
 - `auto` and `bypassPermissions` in a project's `.claude/settings.json` or `.claude/settings.local.json` are ignored, as Claude Code ignores them.
 - Broad allow rules like `Bash(*)` are dropped while auto mode is on: reported as ABR002 medium instead of an open shell.
 - `ask` rules, `dontAsk` mode, plan mode and sandbox auto-allow are read.
+- README and SPEC say how plan mode treats shell commands, and that Claude Code older than v2.1.283 with no `defaultMode` is also reported as auto mode because the installed version isn't checked.
 - ABR014: `autoMode.allow` overrides auto mode's built-in blocks.
 - New example `examples/claude-code-auto`.
 
