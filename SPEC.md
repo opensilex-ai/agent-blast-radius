@@ -31,7 +31,7 @@ JSON output follows `schema/blast-radius.schema.json` (`"schema": "abr/v0.1"`).
 
 | Agent | Not gated (no approval) when |
 |---|---|
-| Claude Code built-ins | `Read` inside the working directory and `additionalDirectories`; `Edit/Write/Bash/WebFetch` matching `permissions.allow`; everything under `defaultMode: bypassPermissions`; edits under `acceptEdits`; in `auto` mode edits, shell, pushes to the current repo and web requests (all marked *limited*, guarded by the classifier); in `plan` mode classifier-approved shell; with `sandbox.autoAllowBashIfSandboxed`, sandboxed shell (*limited*) |
+| Claude Code built-ins | `Read` inside the working directory and `additionalDirectories`; `Edit/Write/Bash/WebFetch` matching `permissions.allow`; everything under `defaultMode: bypassPermissions`; edits under `acceptEdits`; in `auto` mode edits, shell, pushes to the current repo and web requests (all marked *limited*, guarded by the classifier); in `plan` mode shell commands the classifier approves (*limited*); with `sandbox.autoAllowBashIfSandboxed`, sandboxed shell (*limited*) |
 | Claude Code MCP | `mcp__<server>` or `mcp__<server>__*` in `permissions.allow`, bypass mode, or auto mode (*limited*); an `ask` rule `mcp__<server>` keeps it gated |
 
 ### Claude Code permission modes
@@ -42,10 +42,12 @@ Checked against Claude Code's permission-mode docs (December 2026):
 - `auto` and `bypassPermissions` set in a project's `.claude/settings.json` or `.claude/settings.local.json` don't take effect; the scanner ignores them and adds a warning. `disableBypassPermissionsMode: "disable"` turns bypass off.
 - `auto`: every grant runs without asking, with a classifier model checking each action. Grants it covers are drawn as *limited* (score factor 0.5), not as *no approval*. ABR001 is medium instead of high when the only way out is guarded by the classifier.
 - `auto` drops broad allow rules (`Bash`, `Bash(*)`, `Bash(python*)`, `Bash(timeout *)`, package-manager `run *`, ...) while it is on and restores them when you switch modes: drawn as *limited*, reported as ABR002 medium.
+- `plan`: file edits wait for approval, but planning is not read-only for the shell. With auto mode available and `useAutoModeDuringPlan` on (the default), the classifier reviews shell commands instead of asking you, and an approved command can change files. Drawn as *limited*.
 - `ask` rules for a whole tool (`Bash`, `WebFetch`, `mcp__<server>`) keep it gated in every mode.
 - `dontAsk` denies anything that would prompt, so gated grants are removed.
 - `autoMode.allow` in user or managed settings overrides the classifier's built-in blocks (ABR014). Claude Code reads `autoMode` from user and managed settings only.
-- Not modelled: which Claude Code version is installed (an older one starts in Manual mode), `autoMode.environment`, `autoMode.classifyAllShell`, session flags such as `--permission-mode`.
+- The installed Claude Code version is not checked. With no `defaultMode`, a version older than v2.1.283 is also reported as `auto`, although it starts there only on Pro, Max, Ultra and Team plans (from v2.1.228, or v2.1.233 on native Windows) and in Manual mode otherwise.
+- Not modelled: plan mode when auto mode is unavailable or `useAutoModeDuringPlan` is `false` (Claude Code then asks before shell commands outside its read-only set), plan mode in a terminal session with bypass permissions available (shell commands can run unchecked), `autoMode.environment`, `autoMode.classifyAllShell`, session flags such as `--permission-mode`.
 | Codex | Reads: always. Shell and writes inside the sandbox: unless `approval_policy = "untrusted"`. Network: only if `sandbox_workspace_write.network_access = true` or `danger-full-access` |
 | Cursor | Workspace reads and edits: always. Terminal: assumed gated (auto-run is not in a file) and flagged |
 | Gemini CLI | MCP servers with `"trust": true` |
