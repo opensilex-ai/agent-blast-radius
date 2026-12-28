@@ -192,7 +192,7 @@ class Scanner:
         ask: list[str] = []
         deny: list[str] = []
         mode, mode_src = None, None
-        no_bypass = no_auto = False
+        no_bypass = no_auto = no_plan_classifier = False
         sandbox_auto, sandbox_src, sandbox_domains = False, None, []
         extra_dirs: list[tuple[str, Source]] = []
         user_file = (self.home / ".claude" / "settings.json").resolve()
@@ -209,6 +209,9 @@ class Scanner:
                 no_bypass = True
             if "disable" in (perms.get("disableAutoMode"), s.get("disableAutoMode")):
                 no_auto = True
+            # Claude Code ignores this key in a project's shared settings.json; a false anywhere else wins.
+            if s.get("useAutoModeDuringPlan") is False and (trusted_scope or p.name == "settings.local.json"):
+                no_plan_classifier = True
             for i, r in enumerate(perms.get("allow") or []):
                 allow.append((str(r), Source(f, f"permissions.allow[{i}]")))
             ask += [str(r) for r in (perms.get("ask") or [])]
@@ -243,6 +246,8 @@ class Scanner:
         bypass = mode == "bypassPermissions"
         auto = mode == "auto"
         accept_edits = mode == "acceptEdits"
+        # Without the classifier, plan mode asks before shell commands, even with the sandbox's auto-allow on.
+        plan_asks = mode == "plan" and (no_auto or no_plan_classifier)
         self.claude_mode = mode
 
         def allowed(tool: str):
@@ -293,9 +298,9 @@ class Scanner:
         elif auto and not asks("Bash"):
             self.edge(agent, "builtin", "shell", "commands its classifier approves (auto mode blocks curl | bash, force pushes, deploys and exfiltration)",
                       False, mode_src.file, mode_src.key, guard=CL)
-        elif mode == "plan" and not asks("Bash"):
+        elif mode == "plan" and not plan_asks and not asks("Bash"):
             self.edge(agent, "builtin", "shell", "commands auto mode's classifier approves (plan mode)", False, mode_src.file, mode_src.key, guard=CL)
-        elif sandbox_auto and not asks("Bash"):
+        elif sandbox_auto and not plan_asks and not asks("Bash"):
             self.edge(agent, "builtin", "shell", "sandboxed commands run without asking", False, sandbox_src.file, sandbox_src.key, guard="sandbox")
         else:
             self.edge(agent, "builtin", "shell", "asks before each command", True, dflt, "Bash asks before running")
@@ -323,7 +328,7 @@ class Scanner:
                           False, mode_src.file, mode_src.key, guard=CL)
                 self.edge(agent, "builtin", "network", "read-only web requests; sending data out is checked by auto mode's classifier",
                           False, mode_src.file, mode_src.key, guard=CL)
-            if sandbox_auto and not (auto or bypass) and sandbox_domains:
+            if sandbox_auto and not (auto or bypass or plan_asks) and sandbox_domains:
                 self.edge(agent, "builtin", "network", "sandboxed commands may reach: " + ", ".join(sandbox_domains[:5]),
                           False, sandbox_src.file, sandbox_src.key, guard="sandbox")
         # Web

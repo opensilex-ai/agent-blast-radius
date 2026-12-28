@@ -7,6 +7,7 @@
 - Broad allow rules like `Bash(*)` are dropped while auto mode is on: reported as ABR002 medium instead of an open shell.
 - `ask` rules, `dontAsk` mode, plan mode and sandbox auto-allow are read.
 - README and SPEC say how plan mode treats shell commands, and that Claude Code older than v2.1.283 with no `defaultMode` is also reported as auto mode because the installed version isn't checked.
+- Plan mode: shell is shown as asking first when `disableAutoMode` or `useAutoModeDuringPlan: false` turns the classifier off, instead of as *limited*.
 - ABR014: `autoMode.allow` overrides auto mode's built-in blocks.
 - New example `examples/claude-code-auto`.
 
