@@ -5,6 +5,8 @@ import sys
 from importlib import resources
 from pathlib import Path
 
+import pytest
+
 from agent_blast_radius import render
 from agent_blast_radius.model import CAPABILITIES
 from agent_blast_radius.scan import scan
@@ -435,3 +437,39 @@ def test_sandbox_auto_allow(tmp_path):
     sh = [e for e in _shell(s) if not e.gated]
     assert sh and sh[0].guard == "sandbox"
     assert any(e.capability == "network" and e.guard == "sandbox" and "github.com" in e.detail for e in s.edges)
+
+
+# ---------- plan mode: the classifier reviews shell commands unless a setting turns it off ----------
+PLAN = {"permissions": {"defaultMode": "plan"}}
+
+
+def test_plan_mode_shell_is_classifier_checked_by_default(tmp_path):
+    sh = _shell(_cc(tmp_path, home_settings=PLAN))
+    assert sh and all(not e.gated and e.guard == "classifier" for e in sh)
+
+
+@pytest.mark.parametrize("off", [
+    {"disableAutoMode": "disable"},
+    {"permissions": {"disableAutoMode": "disable"}},
+    {"useAutoModeDuringPlan": False},
+])
+@pytest.mark.parametrize("where", ["user", "managed", "local"])
+def test_plan_mode_asks_when_the_classifier_is_off(tmp_path, off, where):
+    home = {**PLAN, "sandbox": {"enabled": True, "autoAllowBashIfSandboxed": True, "network": {"allowedDomains": ["github.com"]}}}
+    if where == "user":
+        home = {**home, **off, "permissions": {**PLAN["permissions"], **off.get("permissions", {})}}
+    if where == "local":
+        _write(tmp_path / "proj" / ".claude" / "settings.local.json", json.dumps(off))
+    s = _cc(tmp_path, home_settings=home, managed=off if where == "managed" else None)
+    assert _shell(s) and all(e.gated for e in _shell(s))
+    assert not any(e.guard == "sandbox" for e in s.edges)  # auto-allow doesn't skip the prompt in plan mode
+
+
+def test_project_cannot_turn_off_the_classifier_in_plan_mode(tmp_path):
+    s = _cc(tmp_path, home_settings=PLAN, project_settings={"useAutoModeDuringPlan": False})
+    assert all(e.guard == "classifier" for e in _shell(s))
+
+
+def test_plan_mode_keeps_allow_rules_when_the_classifier_is_off(tmp_path):
+    s = _cc(tmp_path, home_settings={"disableAutoMode": "disable", "permissions": {"defaultMode": "plan", "allow": ["Bash(npm test)"]}})
+    assert [e.detail for e in _shell(s) if not e.gated] == ["pre-approved: Bash(npm test)"]
