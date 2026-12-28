@@ -33,6 +33,13 @@ JSON output follows `schema/blast-radius.schema.json` (`"schema": "abr/v0.1"`).
 |---|---|
 | Claude Code built-ins | `Read` inside the working directory and `additionalDirectories`; `Edit/Write/Bash/WebFetch` matching `permissions.allow`; everything under `defaultMode: bypassPermissions`; edits under `acceptEdits`; in `auto` mode edits, shell, pushes to the current repo and web requests (all marked *limited*, guarded by the classifier); in `plan` mode shell commands the classifier approves (*limited*); with `sandbox.autoAllowBashIfSandboxed`, sandboxed shell (*limited*) |
 | Claude Code MCP | `mcp__<server>` or `mcp__<server>__*` in `permissions.allow`, bypass mode, or auto mode (*limited*); an `ask` rule `mcp__<server>` keeps it gated |
+| Codex | Reads: always. Shell and writes inside the sandbox: unless `approval_policy = "untrusted"`. Network: only if `sandbox_workspace_write.network_access = true` or `danger-full-access` |
+| Cursor | Workspace reads and edits: always. Terminal: assumed gated (auto-run is not in a file) and flagged |
+| Gemini CLI | MCP servers with `"trust": true` |
+| Cline / Roo Code | servers with a non-empty `autoApprove` / `alwaysAllow` list |
+| Claude Desktop, Windsurf, VS Code, Zed, opencode, Amazon Q | MCP tools are gated |
+
+An open shell (bypass or `Bash`/`Bash(*)`) also implies unattended writes anywhere the user can write, network egress, and reach to credential files that exist under `~`.
 
 ### Claude Code permission modes
 
@@ -48,13 +55,6 @@ Checked against Claude Code's permission-mode docs (December 2026):
 - `autoMode.allow` in user or managed settings overrides the classifier's built-in blocks (ABR014). Claude Code reads `autoMode` from user and managed settings only.
 - The installed Claude Code version is not checked. With no `defaultMode`, a version older than v2.1.283 is also reported as `auto`, although it starts there only on Pro, Max, Ultra and Team plans (from v2.1.228, or v2.1.233 on native Windows) and in Manual mode otherwise.
 - Not modelled: plan mode when auto mode is unavailable for a reason that isn't in a settings file, such as the model, plan mode in a terminal session with bypass permissions available (shell commands can run unchecked), `autoMode.environment`, `autoMode.classifyAllShell`, session flags such as `--permission-mode`.
-| Codex | Reads: always. Shell and writes inside the sandbox: unless `approval_policy = "untrusted"`. Network: only if `sandbox_workspace_write.network_access = true` or `danger-full-access` |
-| Cursor | Workspace reads and edits: always. Terminal: assumed gated (auto-run is not in a file) and flagged |
-| Gemini CLI | MCP servers with `"trust": true` |
-| Cline / Roo Code | servers with a non-empty `autoApprove` / `alwaysAllow` list |
-| Claude Desktop, Windsurf, VS Code, Zed, opencode, Amazon Q | MCP tools are gated |
-
-An open shell (bypass or `Bash`/`Bash(*)`) also implies unattended writes anywhere the user can write, network egress, and reach to credential files that exist under `~`.
 
 ## Three states
 
